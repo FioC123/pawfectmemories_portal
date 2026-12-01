@@ -437,6 +437,7 @@
       btn.disabled = true;
       label.textContent = "重建中...";
       try {
+        // publicOrderView blanks galleryUrl until 揀相 / 精修 / 完成.
         const count = await rebuildPortalIndex(db);
         showToast(`客人查詢索引已更新（${count} 個電話）`);
       } catch (error) {

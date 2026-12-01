@@ -208,13 +208,16 @@
     <a href="settings.html" class="flex items-center p-2 text-gray-400"><i data-lucide="settings" class="w-5 h-5 mb-0.5"></i><span class="text-[9px] font-bold">設定</span></a>
   </nav>
 
+  <div id="toast-container" class="fixed bottom-8 right-8 z-[100] flex flex-col gap-3 pointer-events-none"></div>
+
   <script type="module">
-    import { collection, getDocs, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+    import { collection, doc, getDoc, getDocs, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
     import { db } from "./firebase.js";
     import { logoutAdmin, requireAdmin } from "./auth.js";
-    import { renderPetAvatars, renderPetLines, escAttr, petPhotoSrc, DENSE_AVATAR_LIMIT } from "./pets-avatars.js";
+    import { renderPetAvatars, renderPetLines, escAttr, petPhotoSrc, safeHttpUrl, DENSE_AVATAR_LIMIT } from "./pets-avatars.js";
     import { balanceDue, paymentStatus } from "./order-money.js";
     import { patchPortalOrder } from "./portal-mirror.js";
+    import { fillWhatsAppTemplate, resolveWhatsAppTemplates, whatsAppChatUrl, whatsAppTemplateKeyForStatus } from "./whatsapp-templates.js";
 
     window.pmLogout = () => logoutAdmin();
 
@@ -225,6 +228,132 @@
     lucide.createIcons();
 
     // 主題切換
+    let waTemplates = resolveWhatsAppTemplates(null);
+    const GALLERY_PROMPT_COLUMNS = new Set(["col-pick-photos", "col-completed"]);
+
+    window.showToast = function(msg, type = "success", action = null) {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const bgColor = type === "error" ? "bg-red-500 text-pm-on" : "bg-pm-ink text-pm-page";
+      toast.className = `pm-toast flex items-center gap-2 ${bgColor}`;
+      const iconEl = document.createElement("i");
+      iconEl.setAttribute("data-lucide", type === "error" ? "alert-triangle" : "check-circle");
+      iconEl.className = "w-4 h-4";
+      const text = document.createElement("span");
+      text.textContent = msg;
+      toast.append(iconEl, text);
+      if (action && action.href) {
+        const link = document.createElement("a");
+        link.href = action.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className = "pm-toast-action";
+        link.textContent = action.label || "開 WhatsApp";
+        toast.append(link);
+      }
+      container.appendChild(toast);
+      lucide.createIcons();
+      requestAnimationFrame(() => toast.classList.add("is-in"));
+      const stay = action ? 8000 : 3200;
+      setTimeout(() => { toast.classList.remove("is-in"); toast.classList.add("is-out"); setTimeout(() => toast.remove(), 160); }, stay);
+      return toast;
+    };
+
+    function albumLink(url) {
+      return safeHttpUrl(String(url || "").replace(/[\u200B-\u200D\uFEFF]/g, "")) || "[未提供連結]";
+    }
+
+    function waActionFor(order, status) {
+      const key = whatsAppTemplateKeyForStatus(status);
+      if (!key || !order) return null;
+      if (status !== "col-pick-photos" && status !== "col-completed" && status !== "col-final-retouch") return null;
+      const href = whatsAppChatUrl(order.clientPhone, fillWhatsAppTemplate(waTemplates[key] || "", {
+        name: order.clientName || "",
+        pets: order.petsStr || "",
+        date: order.shootDate || "待定",
+        location: order.shootLocation || "待定",
+        link: albumLink(order.galleryUrl),
+        balance: balanceDue(order)
+      }));
+      if (!href) return null;
+      return { href, label: "開 WhatsApp" };
+    }
+
+    function shiftCount(colId, delta) {
+      const el = document.getElementById(`count-${colId}`);
+      if (!el) return;
+      el.textContent = String(Math.max(0, Number(el.textContent || 0) + delta));
+    }
+
+    function mountGalleryPrompt(card, order) {
+      card.querySelector(".pm-gallery-prompt")?.remove();
+      const wrap = document.createElement("div");
+      wrap.className = "pm-gallery-prompt";
+      const stop = (event) => event.stopPropagation();
+      wrap.addEventListener("click", stop);
+      wrap.addEventListener("pointerdown", stop);
+      const title = document.createElement("p");
+      title.textContent = "未有相簿連結";
+      const input = document.createElement("input");
+      input.type = "url";
+      input.placeholder = "貼上 Google Drive 或 Pic-Time 連結";
+      input.setAttribute("aria-label", "相簿連結");
+      input.autocomplete = "off";
+      input.className = "taste-input w-full rounded-xl";
+      const actions = document.createElement("div");
+      actions.className = "pm-prompt-actions";
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "pm-btn";
+      save.textContent = "儲存";
+      const skip = document.createElement("button");
+      skip.type = "button";
+      skip.className = "pm-prompt-skip";
+      skip.textContent = "略過";
+      const wa = document.createElement("a");
+      wa.className = "pm-prompt-wa hidden";
+      wa.target = "_blank";
+      wa.rel = "noopener noreferrer";
+      wa.textContent = "開 WhatsApp 通知客人";
+      actions.append(save, skip);
+      wrap.append(title, input, actions, wa);
+      save.addEventListener("click", async () => {
+        const galleryUrl = input.value.trim();
+        if (!safeHttpUrl(galleryUrl)) {
+          showToast("請貼上 http 開頭的相簿連結", "error");
+          return;
+        }
+        save.disabled = true;
+        try {
+          await updateDoc(doc(db, "Orders", order.id), { galleryUrl });
+          order.galleryUrl = galleryUrl;
+          let mirrored = false;
+          try {
+            mirrored = await patchPortalOrder(db, order.clientPhone, order.id, { status: order.status, galleryUrl });
+          } catch (mirrorErr) {
+            mirrored = false;
+          }
+          const action = waActionFor(order, order.status);
+          if (!mirrored) showToast("連結已寫入訂單，但客人查詢頁未同步", "error", action);
+          else showToast("相簿連結已儲存", "success", action);
+          if (action) {
+            wa.href = action.href;
+            wa.classList.remove("hidden");
+          }
+        } catch (err) {
+          showToast("連結儲存失敗", "error");
+        } finally {
+          save.disabled = false;
+        }
+      });
+      skip.addEventListener("click", () => {
+        wrap.remove();
+        loadOrders();
+      });
+      card.appendChild(wrap);
+      input.focus();
+    }
+
     window.toggleDarkMode = function() {
       const htmlEl = document.documentElement;
       const dark = !htmlEl.classList.contains('dark');
@@ -337,7 +466,7 @@
       workspace.dataset.openBound = "1";
       workspace.addEventListener("click", (event) => {
         const row = event.target.closest("[data-order-id]");
-        if (!row || !workspace.contains(row)) return;
+        if (!row || !workspace.contains(row) || event.target.closest(".pm-gallery-prompt")) return;
         window.openDrawer(row.getAttribute("data-order-id"));
       });
     }
@@ -362,17 +491,38 @@
             const itemEl = evt.item;
             const targetColId = evt.to.id;
             const orderId = itemEl.getAttribute("data-order-id");
-            if (orderId && evt.from.id !== evt.to.id) {
-              try {
-                await updateDoc(doc(db, "Orders", orderId), { status: targetColId });
-                const moved = allOrdersData.find((order) => order.id === orderId);
-                if (moved) moved.status = targetColId;
-                await patchPortalOrder(db, moved && moved.clientPhone, orderId, { status: targetColId });
-                setTimeout(() => loadOrders(), 400);
-              } catch (e) {
-                evt.from.appendChild(itemEl);
-              }
+            if (!orderId || evt.from.id === evt.to.id) return;
+            itemEl.querySelector(".pm-gallery-prompt")?.remove();
+            try {
+              await updateDoc(doc(db, "Orders", orderId), { status: targetColId });
+            } catch (e) {
+              evt.from.appendChild(itemEl);
+              showToast("進度更新失敗", "error");
+              return;
             }
+            const moved = allOrdersData.find((order) => order.id === orderId);
+            if (moved) moved.status = targetColId;
+            let mirrored = false;
+            try {
+              mirrored = await patchPortalOrder(db, moved && moved.clientPhone, orderId, {
+                status: targetColId,
+                galleryUrl: moved ? (moved.galleryUrl || "") : ""
+              });
+            } catch (mirrorErr) {
+              mirrored = false;
+            }
+            const notify = GALLERY_PROMPT_COLUMNS.has(targetColId);
+            const action = notify ? waActionFor(moved, targetColId) : null;
+            if (!mirrored) showToast("進度已更新，但客人查詢頁未同步", "error", action);
+            else if (notify) showToast(targetColId === "col-completed" ? "已移到已完成" : "已移到揀相", "success", action);
+            const missingGallery = !(moved && String(moved.galleryUrl || "").trim());
+            if (notify && missingGallery) {
+              mountGalleryPrompt(itemEl, moved || { id: orderId, status: targetColId, galleryUrl: "", clientPhone: "" });
+              shiftCount(evt.from.id, -1);
+              shiftCount(targetColId, 1);
+              return;
+            }
+            setTimeout(() => loadOrders(), 400);
           }
         });
       });
@@ -489,8 +639,20 @@
       }
     }
 
+    async function loadWaTemplates() {
+      try {
+        const snap = await getDoc(doc(db, "Settings", "whatsapp_templates"));
+        waTemplates = resolveWhatsAppTemplates(snap.exists() ? snap.data() : null);
+      } catch (err) {
+        waTemplates = resolveWhatsAppTemplates(null);
+      }
+    }
+
     const adminUser = await requireAdmin();
-    if (adminUser) loadOrders();
+    if (adminUser) {
+      loadWaTemplates();
+      loadOrders();
+    }
   </script>
 </body>
 </html>
