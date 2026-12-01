@@ -9,7 +9,7 @@
     }
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>新增與編輯預約 | Pawfect Memories</title>
+  <title>開單 | Pawfect Memories</title>
   
   <script src="https://cdn.tailwindcss.com/3.4.17?plugins=forms,container-queries"></script>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Inter:wght@300;400;500;600&family=Noto+Sans+HK:wght@400;500;700&display=swap" rel="stylesheet">
@@ -145,7 +145,7 @@
     <header class="pm-pagehead shrink-0">
       <div class="pm-pagehead-row">
         <button type="button" onclick="window.location.href='index.html';" class="pm-iconbtn" aria-label="返回工作區"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
-        <h1 id="page-title" class="flex-1">建立全新預約檔案</h1>
+        <h1 id="page-title" class="flex-1">開單</h1>
         <button type="button" class="pm-iconbtn md:hidden" onclick="pmLogout()" aria-label="登出">
           <i data-lucide="log-out" class="w-5 h-5"></i>
         </button>
@@ -157,56 +157,110 @@
     </header>
 
     <main class="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-8 bg-pm-cream dark:bg-pm-dark-bg" id="form-container">
-      <div class="max-w-4xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 pb-24">
-        
-        <div class="lg:col-span-7 bg-white dark:bg-pm-dark-surface p-6 md:p-8 rounded-[24px] border border-gray-200/50 dark:border-white/5 shadow-taste dark:shadow-taste-dark space-y-4">
-          <h3 class="font-serif font-bold text-base text-gray-900 dark:text-white flex items-center gap-2 border-b border-gray-100 dark:border-pm-dark-border pb-3"><i data-lucide="user" class="w-4 h-4 text-pm-oak"></i> 客戶及預約時間</h3>
-          
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">客人姓名 *</label>
-              <input type="text" id="clientName" required class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="陳大文">
-            </div>
-            <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">聯絡電話 *</label>
-              <input type="tel" id="clientPhone" required class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="91234567">
-            </div>
-            <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">Instagram (IG)</label>
-              <input type="text" id="clientIg" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="@username">
-            </div>
-            <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">電郵地址 (Email)</label>
-              <input type="email" id="clientEmail" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="example@email.com">
-            </div>
+      <div class="max-w-3xl mx-auto space-y-4 pb-24">
+
+        <details class="pm-fold bg-white dark:bg-pm-dark-surface rounded-[24px] border border-gray-200/50 dark:border-white/5" id="wa-paste-fold">
+          <summary>
+            <span>貼上 WhatsApp 預約訊息自動填入</span>
+            <span class="pm-fold-chev" aria-hidden="true"></span>
+          </summary>
+          <div class="space-y-3 pb-4">
+            <textarea id="wa-paste" rows="4" class="taste-input w-full rounded-xl text-xs text-gray-800 dark:text-gray-200" placeholder="貼上客人訊息。只會喺呢部電腦入面讀取，不會上傳。"></textarea>
+            <button type="button" id="wa-paste-apply" class="pm-textbtn">填入空白欄位</button>
+            <p id="wa-paste-summary" class="text-[10px] text-gray-400" aria-live="polite"></p>
+          </div>
+        </details>
+
+        <div class="bg-white dark:bg-pm-dark-surface p-6 md:p-8 rounded-[24px] border border-gray-200/50 dark:border-white/5 shadow-taste dark:shadow-taste-dark space-y-4">
+          <h3 class="font-serif font-bold text-base text-gray-900 dark:text-white flex items-center gap-2 border-b border-gray-100 dark:border-pm-dark-border pb-3"><i data-lucide="plus-square" class="w-4 h-4 text-pm-oak"></i> 開單</h3>
+
+          <div>
+            <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="clientPhone">聯絡電話</label>
+            <input type="tel" id="clientPhone" required inputmode="tel" autocomplete="tel" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="91234567">
+          </div>
+          <div id="client-match" class="pm-match hidden" role="status">
+            <span id="client-match-text"></span>
+            <button type="button" id="client-match-dismiss">唔係呢個客</button>
           </div>
 
           <div>
-             <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">聯絡 / 寄送地址</label>
-             <input type="text" id="clientAddress" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="填寫詳細地址以寄送相架/相簿...">
+            <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="clientName">客人姓名 *</label>
+            <input type="text" id="clientName" required class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="陳大文">
           </div>
 
-          <div class="border-t border-gray-100 dark:border-pm-dark-border pt-4 mt-2">
-             <label class="text-[10px] text-gray-400 font-bold uppercase mb-2 block">客戶分類標籤</label>
-             <div id="tags-container" class="flex flex-wrap gap-2 min-h-[30px]">
-                 <span class="text-xs text-gray-400 animate-pulse">載入標籤中...</span>
-             </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-4 border-t border-gray-100 dark:border-pm-dark-border pt-4 mt-2">
+          <div class="pm-pair">
             <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">拍攝日期</label>
+              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="shootDate">拍攝日期</label>
               <input type="date" id="shootDate" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white">
             </div>
             <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">拍攝時間</label>
+              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="shootTime">拍攝時間</label>
               <input type="time" id="shootTime" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white">
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="shootLocation">拍攝地點</label>
+            <input type="text" id="shootLocation" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="可揀下面，或自己打">
+            <div id="location-chips" class="pm-chips mt-2"></div>
+          </div>
+
+          <div>
+            <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="package-select">服務套餐</label>
+            <select id="package-select" class="taste-select taste-input w-full rounded-xl text-xs font-bold text-pm-oak"></select>
+          </div>
+          <p id="studio-included-note" class="hidden text-[11px] leading-relaxed font-semibold text-pm-oak bg-pm-oak/10 border border-pm-oak/25 rounded-xl px-3 py-2.5"></p>
+
+          <div>
+            <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="depositAmount">已付訂金</label>
+            <input type="number" id="depositAmount" min="0" class="taste-input w-full rounded-xl text-sm font-bold text-gray-700 dark:text-gray-300">
+            <p id="deposit-hint" class="hidden text-[10px] text-gray-400 mt-1">自動填套餐 50%，可改</p>
+          </div>
+
+          <div class="border-t border-gray-100 dark:border-pm-dark-border pt-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-serif font-bold text-base text-gray-900 dark:text-white">毛孩名 *</h3>
+              <button type="button" id="btn-add-pet" class="text-xs font-bold text-pm-oak flex items-center gap-1"><i data-lucide="plus-circle" class="w-4 h-4"></i> 再加一隻</button>
+            </div>
+            <div id="pets-form-list" class="space-y-3"></div>
+            <p class="text-[10px] text-gray-400">點一下、拖放或貼上圖片就上傳大頭照。圖片會即時存到雲端，按下面「儲存預約檔案」先算完成開單。</p>
+          </div>
+
+          <div>
+            <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="galleryUrl">相簿連結（選填）</label>
+            <input type="url" id="galleryUrl" inputmode="url" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="貼上 Google Drive 或 Pic-Time 分享連結">
+            <p class="text-[10px] text-gray-400 mt-1">只貼分享連結，相簿檔案不會上傳到系統。</p>
+          </div>
+        </div>
+
+        <details id="later-fields" class="pm-fold bg-white dark:bg-pm-dark-surface rounded-[24px] border border-gray-200/50 dark:border-white/5">
+          <summary>
+            <span>稍後補</span>
+            <span class="pm-fold-chev" aria-hidden="true"></span>
+          </summary>
+          <div class="space-y-4 pb-4">
+            <div class="pm-pair">
+              <div>
+                <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="clientIg">Instagram (IG)</label>
+                <input type="text" id="clientIg" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="@username">
+              </div>
+              <div>
+                <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="clientEmail">電郵地址 (Email)</label>
+                <input type="email" id="clientEmail" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="example@email.com">
+              </div>
+            </div>
             <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">客源平台</label>
+              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="clientAddress">聯絡 / 寄送地址</label>
+              <input type="text" id="clientAddress" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="填寫詳細地址以寄送相架/相簿...">
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 font-bold uppercase mb-2 block">客戶分類標籤</label>
+              <div id="tags-container" class="flex flex-wrap gap-2 min-h-[30px]">
+                <span class="text-xs text-gray-400">載入標籤中...</span>
+              </div>
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="platform">客源平台</label>
               <select id="platform" class="taste-select taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white">
                 <option value="Instagram">Instagram</option>
                 <option value="WhatsApp">WhatsApp</option>
@@ -214,135 +268,97 @@
                 <option value="廣告引流">廣告引流</option>
               </select>
             </div>
-            <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">拍攝地點 / 影樓</label>
-              <input type="text" id="shootLocation" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="荔枝角影樓 / 室外公園">
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="text-[9px] text-gray-400 font-bold uppercase mb-0.5 block" for="extraPaxCount">額外人數/寵物</label>
+                <input type="number" id="extraPaxCount" value="0" min="0" class="taste-input w-full rounded-lg text-xs font-bold text-pm-oak text-center">
+              </div>
+              <div>
+                <label class="text-[9px] text-gray-400 font-bold uppercase mb-0.5 block" for="kidsCount">6歲以下小童</label>
+                <input type="number" id="kidsCount" value="0" min="0" class="taste-input w-full rounded-lg text-xs font-bold text-gray-500 text-center">
+              </div>
+              <div>
+                <label class="text-[9px] text-gray-400 font-bold uppercase mb-0.5 block" for="studio">指定合作影樓</label>
+                <input type="text" id="studio" class="taste-input w-full rounded-lg text-xs font-semibold text-gray-900 dark:text-white" placeholder="無">
+              </div>
             </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-3 bg-gray-50 dark:bg-pm-fill p-3 rounded-xl border border-gray-100 dark:border-transparent mt-2">
             <div>
-              <label class="text-[9px] text-gray-400 font-bold uppercase mb-0.5 block">額外人數/寵物</label>
-              <input type="number" id="extraPaxCount" value="0" min="0" class="taste-input w-full rounded-lg text-xs font-bold text-pm-oak text-center">
-            </div>
-            <div>
-              <label class="text-[9px] text-gray-400 font-bold uppercase mb-0.5 block">6歲以下小童</label>
-              <input type="number" id="kidsCount" value="0" min="0" class="taste-input w-full rounded-lg text-xs font-bold text-gray-500 text-center">
-            </div>
-            <div>
-              <label class="text-[9px] text-gray-400 font-bold uppercase mb-0.5 block">指定合作影樓</label>
-              <input type="text" id="studio" class="taste-input w-full rounded-lg text-xs font-semibold text-gray-900 dark:text-white" placeholder="無">
-            </div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-5 bg-white dark:bg-pm-dark-surface p-6 md:p-8 rounded-[24px] border border-gray-200/50 dark:border-white/5 shadow-taste dark:shadow-taste-dark space-y-4">
-          <h3 class="font-serif font-bold text-base text-gray-900 dark:text-white flex items-center gap-2 border-b border-gray-100 dark:border-pm-dark-border pb-3"><i data-lucide="wallet" class="w-4 h-4 text-pm-oak"></i> 服務套餐與財務狀況</h3>
-          
-          <div>
-            <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">選擇服務套餐</label>
-            <select id="package-select" class="taste-select taste-input w-full rounded-xl text-xs font-bold text-pm-oak">
-               </select>
-          </div>
-
-          <p id="studio-included-note" class="hidden text-[11px] leading-relaxed font-semibold text-pm-oak bg-pm-oak/10 border border-pm-oak/25 rounded-xl px-3 py-2.5"></p>
-
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">實收總金額 (HK$)</label>
+              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="price">實收總金額 (HK$)</label>
               <input type="number" id="price" class="taste-input w-full rounded-xl text-sm font-bold text-pm-oak">
             </div>
-            <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">已付訂金額 (HK$)</label>
-              <input type="number" id="depositAmount" class="taste-input w-full rounded-xl text-sm font-bold text-gray-700 dark:text-gray-300">
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-4 border-t border-gray-100 dark:border-pm-dark-border pt-3">
-            <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="extraStudioFee">額外 Studio 費用</label>
-              <input type="number" id="extraStudioFee" value="0" min="0" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white">
-              <p id="extra-studio-hint" class="text-[10px] text-gray-400 mt-1 leading-snug">只填超出已包租金的金額</p>
-            </div>
-            <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="manualOtherFee">附加費項目金額</label>
-              <input type="number" id="manualOtherFee" value="0" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-500">
-              <p class="text-[10px] text-gray-400 mt-1 leading-snug">化妝、加相、車馬等。不要填已包的影樓租金。</p>
-            </div>
-          </div>
-
-          <div>
-            <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="discount">平日扣減折扣</label>
-            <input type="number" id="discount" value="0" min="0" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-500">
-          </div>
-          <p id="finance-breakdown" class="text-[10px] text-gray-400 leading-relaxed"></p>
-
-          <div>
-            <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">目前付款進度狀態</label>
-            <select id="paymentStatus" class="taste-select taste-input w-full rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-300">
-              <option value="unpaid">尚未付款</option>
-              <option value="deposit">已付訂金</option>
-              <option value="full">全數已付</option>
-            </select>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-gray-100 dark:border-pm-dark-border pt-4 mt-4">
-            <div class="bg-gray-50 dark:bg-pm-fill p-3 rounded-xl border border-gray-100 dark:border-transparent">
-              <label class="text-[9px] text-gray-400 font-bold uppercase tracking-wider mb-2 flex items-center justify-between">
-                <span>訂金入數紙</span>
-                <span id="deposit-status" class="text-pm-success hidden"><i data-lucide="check-circle" class="w-3 h-3"></i></span>
-              </label>
-              <input type="file" id="depositReceiptFile" accept="image/*" class="w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:border-0 file:text-[10px] file:font-bold file:bg-pm-oak/10 file:text-pm-oak hover:file:bg-pm-oak/20 file:rounded-lg cursor-pointer pm-named">
-              <p id="deposit-slip-label" class="text-[10px] text-gray-400 mt-2 hidden"></p>
-              <label for="depositReceivedAt" class="text-[9px] text-gray-400 font-bold tracking-wider mt-2 mb-1 block">入數時間（香港時間）</label>
-              <input type="datetime-local" id="depositReceivedAt" class="taste-input w-full rounded-lg text-xs font-semibold text-gray-900 dark:text-white">
-              <input type="hidden" id="depositReceiptUrl">
-              <input type="hidden" id="depositDate">
-              <input type="hidden" id="depositSlipUploadedAt">
-            </div>
-            <div class="bg-gray-50 dark:bg-pm-fill p-3 rounded-xl border border-gray-100 dark:border-transparent">
-              <label class="text-[9px] text-gray-400 font-bold uppercase tracking-wider mb-2 flex items-center justify-between">
-                <span>尾數入數紙</span>
-                <span id="balance-status" class="text-pm-success hidden"><i data-lucide="check-circle" class="w-3 h-3"></i></span>
-              </label>
-              <input type="file" id="balanceReceiptFile" accept="image/*" class="w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:border-0 file:text-[10px] file:font-bold file:bg-pm-oak/10 file:text-pm-oak hover:file:bg-pm-oak/20 file:rounded-lg cursor-pointer pm-named">
-              <p id="balance-slip-label" class="text-[10px] text-gray-400 mt-2 hidden"></p>
-              <label for="balanceReceivedAt" class="text-[9px] text-gray-400 font-bold tracking-wider mt-2 mb-1 block">入數時間（香港時間）</label>
-              <input type="datetime-local" id="balanceReceivedAt" class="taste-input w-full rounded-lg text-xs font-semibold text-gray-900 dark:text-white">
-              <input type="hidden" id="balanceReceiptUrl">
-              <input type="hidden" id="balanceDate">
-              <input type="hidden" id="balanceSlipUploadedAt">
-            </div>
-          </div>
-
-        </div>
-
-        <div class="lg:col-span-12 bg-white dark:bg-pm-dark-surface p-6 md:p-8 rounded-[24px] border border-gray-200/50 dark:border-white/5 shadow-taste dark:shadow-taste-dark space-y-4">
-          <div class="flex items-center justify-between border-b border-gray-100 dark:border-pm-dark-border pb-3">
-            <h3 class="font-serif font-bold text-base text-gray-900 dark:text-white flex items-center gap-2"><i data-lucide="smile" class="w-4 h-4 text-pm-oak"></i> 拍攝毛孩詳細細節</h3>
-            <button type="button" id="btn-add-pet" class="text-xs font-bold text-pm-oak hover:opacity-80 flex items-center gap-1"><i data-lucide="plus-circle" class="w-4 h-4"></i> 新增拍攝毛孩</button>
-          </div>
-          
-          <div id="pets-form-list" class="space-y-4">
-             </div>
-        </div>
-
-        <div class="lg:col-span-12 bg-white dark:bg-pm-dark-surface p-6 md:p-8 rounded-[24px] border border-gray-200/50 dark:border-white/5 shadow-taste dark:shadow-taste-dark grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div class="md:col-span-2 space-y-2">
-            <label class="text-[10px] text-gray-400 font-bold tracking-wider flex items-center gap-1"><i data-lucide="sticky-note" class="w-3 h-3"></i> 特殊預約叮囑 / 備註資訊</label>
-            <textarea id="notes" rows="4" class="taste-input w-full rounded-xl text-xs text-gray-800 dark:text-gray-200 placeholder:text-gray-400" placeholder="入影樓需要穿襪子、小狗性格比較害羞、需要多安排降溫休息時間..."></textarea>
-          </div>
-          <div class="space-y-4">
-            <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">包含實體產品</label>
-              <input type="text" id="product" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="如：12吋高級相簿、實體木框相架">
+            <div class="pm-pair">
+              <div>
+                <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="extraStudioFee">額外 Studio 費用</label>
+                <input type="number" id="extraStudioFee" value="0" min="0" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white">
+                <p id="extra-studio-hint" class="text-[10px] text-gray-400 mt-1 leading-snug">只填超出已包租金的金額</p>
+              </div>
+              <div>
+                <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="manualOtherFee">附加費項目金額</label>
+                <input type="number" id="manualOtherFee" value="0" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-500">
+                <p class="text-[10px] text-gray-400 mt-1 leading-snug">化妝、加相、車馬等。不要填已包的影樓租金。</p>
+              </div>
             </div>
             <div>
-              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block">相片預計交付貨期</label>
-              <input type="text" id="submissionDate" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="如：拍攝後 4-6 星期內交付">
+              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="discount">平日扣減折扣</label>
+              <input type="number" id="discount" value="0" min="0" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-500">
+            </div>
+            <p id="finance-breakdown" class="text-[10px] text-gray-400 leading-relaxed"></p>
+            <div>
+              <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="paymentStatus">目前付款進度狀態</label>
+              <select id="paymentStatus" class="taste-select taste-input w-full rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-300">
+                <option value="unpaid">尚未付款</option>
+                <option value="deposit">已付訂金</option>
+                <option value="full">全數已付</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="bg-gray-50 dark:bg-pm-fill p-3 rounded-xl border border-gray-100 dark:border-transparent">
+                <label class="text-[9px] text-gray-400 font-bold uppercase tracking-wider mb-2 flex items-center justify-between">
+                  <span>訂金入數紙</span>
+                  <span id="deposit-status" class="text-pm-success hidden"><i data-lucide="check-circle" class="w-3 h-3"></i></span>
+                </label>
+                <input type="file" id="depositReceiptFile" accept="image/*" class="w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:border-0 file:text-[10px] file:font-bold file:bg-pm-oak/10 file:text-pm-oak hover:file:bg-pm-oak/20 file:rounded-lg cursor-pointer">
+                <p id="deposit-slip-label" class="text-[10px] text-gray-400 mt-2 hidden"></p>
+                <label for="depositReceivedAt" class="text-[9px] text-gray-400 font-bold tracking-wider mt-2 mb-1 block">入數時間（香港時間）</label>
+                <input type="datetime-local" id="depositReceivedAt" class="taste-input w-full rounded-lg text-xs font-semibold text-gray-900 dark:text-white">
+                <input type="hidden" id="depositReceiptUrl">
+                <input type="hidden" id="depositDate">
+                <input type="hidden" id="depositSlipUploadedAt">
+              </div>
+              <div class="bg-gray-50 dark:bg-pm-fill p-3 rounded-xl border border-gray-100 dark:border-transparent">
+                <label class="text-[9px] text-gray-400 font-bold uppercase tracking-wider mb-2 flex items-center justify-between">
+                  <span>尾數入數紙</span>
+                  <span id="balance-status" class="text-pm-success hidden"><i data-lucide="check-circle" class="w-3 h-3"></i></span>
+                </label>
+                <input type="file" id="balanceReceiptFile" accept="image/*" class="w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:border-0 file:text-[10px] file:font-bold file:bg-pm-oak/10 file:text-pm-oak hover:file:bg-pm-oak/20 file:rounded-lg cursor-pointer">
+                <p id="balance-slip-label" class="text-[10px] text-gray-400 mt-2 hidden"></p>
+                <label for="balanceReceivedAt" class="text-[9px] text-gray-400 font-bold tracking-wider mt-2 mb-1 block">入數時間（香港時間）</label>
+                <input type="datetime-local" id="balanceReceivedAt" class="taste-input w-full rounded-lg text-xs font-semibold text-gray-900 dark:text-white">
+                <input type="hidden" id="balanceReceiptUrl">
+                <input type="hidden" id="balanceDate">
+                <input type="hidden" id="balanceSlipUploadedAt">
+              </div>
+            </div>
+            <div>
+              <p class="text-[10px] text-gray-400 font-bold uppercase mb-2">毛孩種類 / 品種</p>
+              <div id="pets-extra-list" class="space-y-3"></div>
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 font-bold tracking-wider flex items-center gap-1" for="notes"><i data-lucide="sticky-note" class="w-3 h-3"></i> 特殊預約叮囑 / 備註資訊</label>
+              <textarea id="notes" rows="4" class="taste-input w-full rounded-xl text-xs text-gray-800 dark:text-gray-200 placeholder:text-gray-400 mt-1" placeholder="入影樓需要穿襪子、小狗性格比較害羞、需要多安排降溫休息時間..."></textarea>
+            </div>
+            <div class="pm-pair">
+              <div>
+                <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="product">包含實體產品</label>
+                <input type="text" id="product" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="如：12吋高級相簿、實體木框相架">
+              </div>
+              <div>
+                <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="submissionDate">相片預計交付貨期</label>
+                <input type="text" id="submissionDate" class="taste-input w-full rounded-xl text-xs font-semibold text-gray-900 dark:text-white" placeholder="如：拍攝後 4-6 星期內交付">
+              </div>
             </div>
           </div>
-        </div>
+        </details>
 
       </div>
     </main>
@@ -372,6 +388,8 @@
     import { extraStudioFromOrder, includedStudioLimit, packageOptionLabel, quoteBooking } from "./booking-finance.js";
     import { movePortalOrder } from "./portal-mirror.js";
     import { isPortalPhoneKey, normalizePhone } from "./phone.js";
+    import { parseBookingMessage, SHOOT_LOCATION_PRESETS } from "./booking-parser.js";
+    import { compressPetAvatar, firstImageFile } from "./pet-image.js";
 
     window.pmLogout = () => logoutAdmin();
 
@@ -414,13 +432,23 @@
 
     let packageConfig = [];
     let availableTags = [];
-    let currentPets = [];
+    let currentPets = [{ name: "", type: "", breed: "", photoUrl: "" }];
     let selectedTags = [];
     let savingOrder = false;
     let originalClientId = "";
     let originalPhone = "";
     let loadedOrder = null;
     let suppressFinance = false;
+    let depositEdited = !!editId;
+    let packageChosen = !!editId;
+    let petsUserEdited = !!editId;
+    let tagsUserEdited = !!editId;
+    let lookupGen = 0;
+    let lookupTimer = 0;
+    let linkedClientId = "";
+    let freshClient = false;
+    let freshClientPhone = "";
+    let beforeMatch = null;
 
     function selectedPackage() {
       const name = document.getElementById('package-select').value;
@@ -497,6 +525,245 @@
       ["extraStudioFee", "manualOtherFee", "discount", "extraPaxCount"].forEach((id) => {
         document.getElementById(id).addEventListener("input", applyFinanceTotal);
       });
+    }
+
+    function suggestDepositFromPackage() {
+      const hint = document.getElementById("deposit-hint");
+      if (editId || depositEdited) {
+        hint.classList.add("hidden");
+        return;
+      }
+      const pkg = selectedPackage();
+      if (!pkg) {
+        hint.classList.add("hidden");
+        return;
+      }
+      document.getElementById("depositAmount").value = Math.round(Number(pkg.price || 0) * 0.5);
+      hint.classList.remove("hidden");
+    }
+
+    function syncLocationChips() {
+      const value = document.getElementById("shootLocation").value.trim();
+      document.querySelectorAll("#location-chips .pm-chip").forEach((btn) => {
+        btn.classList.toggle("is-on", btn.textContent === value);
+      });
+    }
+
+    function renderLocationChips() {
+      const host = document.getElementById("location-chips");
+      host.replaceChildren();
+      SHOOT_LOCATION_PRESETS.forEach((name) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pm-chip";
+        btn.textContent = name;
+        btn.addEventListener("click", () => {
+          document.getElementById("shootLocation").value = name;
+          syncLocationChips();
+        });
+        host.append(btn);
+      });
+      syncLocationChips();
+    }
+
+    function snapshotFields() {
+      return {
+        name: document.getElementById("clientName").value,
+        ig: document.getElementById("clientIg").value,
+        email: document.getElementById("clientEmail").value,
+        address: document.getElementById("clientAddress").value,
+        tags: selectedTags.map((tag) => ({ ...tag })),
+        pets: currentPets.map((pet) => ({ ...pet })),
+        petsUserEdited,
+        tagsUserEdited
+      };
+    }
+
+    function showMatch(name, pets) {
+      const box = document.getElementById("client-match");
+      const label = pets ? `已找到：${name} · ${pets}` : `已找到：${name}`;
+      document.getElementById("client-match-text").textContent = label;
+      document.getElementById("client-match-dismiss").classList.remove("hidden");
+      box.classList.remove("hidden");
+    }
+
+    function hideMatch() {
+      document.getElementById("client-match").classList.add("hidden");
+    }
+
+    function dismissMatch() {
+      freshClient = true;
+      freshClientPhone = normalizePhone(document.getElementById("clientPhone").value);
+      linkedClientId = "";
+      lookupGen += 1;
+      if (beforeMatch) {
+        document.getElementById("clientName").value = beforeMatch.name;
+        document.getElementById("clientIg").value = beforeMatch.ig;
+        document.getElementById("clientEmail").value = beforeMatch.email;
+        document.getElementById("clientAddress").value = beforeMatch.address;
+        selectedTags = beforeMatch.tags.map((tag) => ({ ...tag }));
+        currentPets = beforeMatch.pets.map((pet) => ({ ...pet }));
+        petsUserEdited = beforeMatch.petsUserEdited;
+        tagsUserEdited = beforeMatch.tagsUserEdited;
+        beforeMatch = null;
+        renderTagsSelection();
+        renderPetsForm();
+      }
+      document.getElementById("client-match-text").textContent = "已取消連結，儲存時會開新客人檔案";
+      document.getElementById("client-match-dismiss").classList.add("hidden");
+      document.getElementById("client-match").classList.remove("hidden");
+    }
+
+    function latestOrder(docs) {
+      let latest = null;
+      docs.forEach((item) => {
+        const data = item.data();
+        const stamp = String(data.createdAt || data.shootDate || "");
+        if (!latest || stamp > latest.stamp) latest = { stamp, data };
+      });
+      return latest;
+    }
+
+    function petsFromOrder(order) {
+      if (!order) return null;
+      if (Array.isArray(order.pets) && order.pets.length) {
+        return order.pets.map((pet) => ({
+          name: pet.name || "",
+          type: pet.type || "",
+          breed: pet.breed || "",
+          photoUrl: pet.photoUrl || ""
+        }));
+      }
+      if (order.petName) {
+        return [{ name: order.petName, type: order.petType || "", breed: order.petBreed || "", photoUrl: order.photoUrl || "" }];
+      }
+      return null;
+    }
+
+    async function runPhoneLookup() {
+      const gen = ++lookupGen;
+      const raw = document.getElementById("clientPhone").value.trim();
+      const key = normalizePhone(raw);
+      if (!isPortalPhoneKey(key)) return;
+      if (freshClient && freshClientPhone === key) return;
+      if (editId && normalizePhone(originalPhone) === key) return;
+      try {
+        const found = await findClientByPhone(key, raw);
+        if (gen !== lookupGen || normalizePhone(document.getElementById("clientPhone").value) !== key) return;
+        if (!found) {
+          linkedClientId = "";
+          hideMatch();
+          return;
+        }
+        if (linkedClientId === found.id && !document.getElementById("client-match").classList.contains("hidden")) return;
+        const client = found.data();
+        let latest = null;
+        try {
+          const ordersSnap = await getDocs(query(collection(db, "Orders"), where("clientId", "==", found.id)));
+          if (gen !== lookupGen) return;
+          latest = latestOrder(ordersSnap);
+        } catch (orderErr) {
+          if (gen !== lookupGen) return;
+        }
+        if (!beforeMatch) beforeMatch = snapshotFields();
+        linkedClientId = found.id;
+        freshClient = false;
+        const nameEl = document.getElementById("clientName");
+        const igEl = document.getElementById("clientIg");
+        const emailEl = document.getElementById("clientEmail");
+        const addressEl = document.getElementById("clientAddress");
+        if (client.name) nameEl.value = client.name;
+        if (client.instagram) igEl.value = client.instagram;
+        if (client.email) emailEl.value = client.email;
+        if (client.address) addressEl.value = client.address;
+        const previous = latest && latest.data;
+        const petRows = petsFromOrder(previous);
+        if (!petsUserEdited && petRows) {
+          currentPets = petRows;
+          renderPetsForm();
+        }
+        if (!tagsUserEdited && previous && Array.isArray(previous.tags)) {
+          selectedTags = previous.tags.filter((tag) => tag && tag.name).map((tag) => ({ name: tag.name }));
+          renderTagsSelection();
+        }
+        const petLabel = currentPets.map((pet) => String(pet.name || "").trim()).filter(Boolean).join("、");
+        showMatch(client.name || "客人", petLabel);
+      } catch (err) {
+        if (gen !== lookupGen) return;
+      }
+    }
+
+    function schedulePhoneLookup() {
+      clearTimeout(lookupTimer);
+      const key = normalizePhone(document.getElementById("clientPhone").value);
+      if (freshClient && key !== freshClientPhone) {
+        freshClient = false;
+        freshClientPhone = "";
+      }
+      if (key.length === 8) lookupTimer = setTimeout(runPhoneLookup, 350);
+    }
+
+    function applyParsedMessage(text) {
+      const result = parseBookingMessage(text, { packages: packageConfig, now: new Date() });
+      const summary = document.getElementById("wa-paste-summary");
+      const applied = [];
+      const skipped = [];
+      const take = (label, current, next, assign) => {
+        if (!next) return;
+        if (String(current || "").trim()) {
+          skipped.push(label);
+          return;
+        }
+        assign(next);
+        applied.push(label);
+      };
+      const phoneEl = document.getElementById("clientPhone");
+      const nameEl = document.getElementById("clientName");
+      const dateEl = document.getElementById("shootDate");
+      const timeEl = document.getElementById("shootTime");
+      const locationEl = document.getElementById("shootLocation");
+      take("電話", phoneEl.value, result.phone, (value) => { phoneEl.value = value; });
+      take("客人", nameEl.value, result.clientName, (value) => { nameEl.value = value; });
+      take("日期", dateEl.value, result.shootDate, (value) => { dateEl.value = value; });
+      take("時間", timeEl.value, result.shootTime, (value) => { timeEl.value = value; });
+      take("地點", locationEl.value, result.location, (value) => {
+        locationEl.value = value;
+        syncLocationChips();
+      });
+      if (result.packageName) {
+        const select = document.getElementById("package-select");
+        const known = [...select.options].some((option) => option.value === result.packageName);
+        if (packageChosen || !known) {
+          if (known) skipped.push("套餐");
+        } else {
+          select.value = result.packageName;
+          packageChosen = true;
+          applyFinanceTotal();
+          suggestDepositFromPackage();
+          applied.push("套餐");
+        }
+      }
+      if (result.petName) {
+        const hasName = currentPets.some((pet) => String(pet.name || "").trim());
+        if (petsUserEdited || hasName) skipped.push("毛孩");
+        else if (currentPets[0]) {
+          currentPets[0].name = result.petName;
+          petsUserEdited = true;
+          const input = document.querySelector("[data-pet-name]");
+          if (input) input.value = result.petName;
+          const heading = document.querySelector('[data-pet-extra-name="0"]');
+          if (heading) heading.textContent = result.petName;
+          applied.push("毛孩");
+        }
+      }
+      if (!result.summary.length) summary.textContent = "未讀到電話、日期、時間、套餐、地點或名字。";
+      else {
+        const bits = [`已讀到：${result.summary.join("、")}`];
+        if (applied.length) bits.push(`已填：${applied.join("、")}`);
+        if (skipped.length) bits.push(`未改：${skipped.join("、")}`);
+        summary.textContent = bits.join("。");
+      }
+      if (applied.includes("電話")) runPhoneLookup();
     } 
 
     async function initPage() {
@@ -512,11 +779,17 @@
         
         const selectEl = document.getElementById('package-select');
         selectEl.innerHTML = packageConfig.map(p => `<option value="${escAttr(p.name)}">${escAttr(packageOptionLabel(p))}</option>`).join('');
-        selectEl.addEventListener('change', applyFinanceTotal);
+        selectEl.addEventListener('change', () => {
+          packageChosen = true;
+          applyFinanceTotal();
+          suggestDepositFromPackage();
+        });
         bindFinanceInputs();
+        renderLocationChips();
 
         if (snapOrder && snapOrder.exists()) {
-          document.getElementById('page-title').innerText = "編輯預約檔案資料";
+          document.getElementById('page-title').textContent = "編輯預約";
+          document.getElementById('later-fields').open = true;
           const o = snapOrder.data();
           loadedOrder = o;
           
@@ -525,6 +798,8 @@
           document.getElementById('shootDate').value = o.shootDate || "";
           document.getElementById('shootTime').value = o.shootTime || "";
           document.getElementById('shootLocation').value = o.shootLocation || "";
+          syncLocationChips();
+          document.getElementById('galleryUrl').value = o.galleryUrl || "";
           document.getElementById('platform').value = o.platform || "Instagram";
           suppressFinance = true;
           if (o.package && !packageConfig.some(p => p.name === o.package)) {
@@ -577,14 +852,17 @@
           if(currentPets.length === 0 && o.petName) {
               currentPets.push({ name: o.petName, type: o.petType || "", breed: o.petBreed || "", photoUrl: o.photoUrl || "" });
           }
+          if (!currentPets.length) currentPets = [{ name: "", type: "", breed: "", photoUrl: "" }];
           suppressFinance = false;
           const loadedPkg = selectedPackage();
           refreshStudioHint(loadedPkg);
           renderBreakdown(loadedPkg ? currentQuote(loadedPkg) : null, Number(o.price || 0));
           if (!loadedPkg) document.getElementById('finance-breakdown').textContent = "此套餐不在目前費率表，實收維持已儲存金額。";
         } else {
-          currentPets = [{ name: "", type: "", breed: "", photoUrl: "" }];
+          const typedPet = currentPets.some((pet) => String(pet.name || "").trim() || String(pet.photoUrl || "").trim());
+          if (!typedPet) currentPets = [{ name: "", type: "", breed: "", photoUrl: "" }];
           applyFinanceTotal();
+          suggestDepositFromPackage();
         }
 
         renderTagsSelection();
@@ -622,6 +900,7 @@
     }
 
     window.toggleTag = (name) => {
+        tagsUserEdited = true;
         const idx = selectedTags.findIndex(t => t.name === name);
         if(idx > -1) { selectedTags.splice(idx, 1); }
         else { selectedTags.push({ name: name }); }
@@ -684,6 +963,8 @@
             const url = await uploadImageToStorage(file, "receipts/dep");
             document.getElementById('depositReceiptUrl').value = url;
             markSlipUploaded("deposit");
+            const pay = document.getElementById('paymentStatus');
+            if (pay.value === "unpaid") pay.value = "deposit";
             loadingToast.remove();
             showToast("訂金入數紙上傳成功！");
         } catch(err) { loadingToast.remove(); showToast(friendlyUploadError(err), "error"); }
@@ -701,67 +982,242 @@
         } catch(err) { loadingToast.remove(); showToast(friendlyUploadError(err), "error"); }
     });
 
-    window.uploadPetImage = async (i, inputEl) => {
-        const file = inputEl.files[0]; if(!file) return;
-        const loadingToast = showToast("正在上傳大頭照...", "loading");
-        try {
-            const url = await uploadImageToStorage(file, "avatars/pet");
-            updatePetField(i, 'photoUrl', url);
-            document.getElementById(`pet-url-${i}`).value = url;
-            loadingToast.remove();
-            showToast("大頭照上傳成功！");
-        } catch(e) { loadingToast.remove(); showToast(friendlyUploadError(e), "error"); }
+    function petIndexFrom(node) {
+      const row = node && node.closest ? node.closest("[data-pet-index]") : null;
+      return row ? Number(row.dataset.petIndex) : -1;
+    }
+
+    function pasteTargetIndex() {
+      const active = document.activeElement;
+      const focused = petIndexFrom(active);
+      if (focused >= 0) return focused;
+      const empty = currentPets.findIndex((pet) => !String(pet.photoUrl || "").trim());
+      return empty >= 0 ? empty : 0;
+    }
+
+    function setPetPhoto(index, url) {
+      if (!currentPets[index]) return;
+      currentPets[index].photoUrl = url;
+      const row = document.querySelector(`[data-pet-index="${index}"]`);
+      const img = row && row.querySelector("[data-avatar] img");
+      if (img) img.src = petPreviewSrc(url);
+      const urlInput = row && row.querySelector("[data-pet-url]");
+      if (urlInput) urlInput.value = url;
+    }
+
+    async function uploadPetAvatar(index, file) {
+      if (!currentPets[index] || !file) return;
+      const loadingToast = showToast("正在上傳大頭照...", "loading");
+      try {
+        const prepared = await compressPetAvatar(file);
+        const url = await uploadImageToStorage(prepared, "avatars/pet");
+        setPetPhoto(index, url);
+        petsUserEdited = true;
+        loadingToast.remove();
+        showToast("大頭照已上傳。按「儲存預約檔案」先完成開單。");
+      } catch (err) {
+        loadingToast.remove();
+        showToast(friendlyUploadError(err), "error");
+      }
+    }
+
+    function renderPetExtras() {
+      const host = document.getElementById("pets-extra-list");
+      host.replaceChildren();
+      currentPets.forEach((pet, i) => {
+        const row = document.createElement("div");
+        row.dataset.petExtra = String(i);
+        const name = document.createElement("p");
+        name.className = "text-[10px] text-gray-400 font-bold mb-1";
+        name.dataset.petExtraName = String(i);
+        name.textContent = String(pet.name || "").trim() || "未命名";
+        const fields = document.createElement("div");
+        fields.className = "pm-pair";
+        const typeWrap = document.createElement("div");
+        const typeLabel = document.createElement("label");
+        typeLabel.className = "text-[9px] text-gray-400 font-bold uppercase mb-0.5 block";
+        typeLabel.textContent = "種類";
+        const type = document.createElement("input");
+        type.type = "text";
+        type.dataset.petType = "1";
+        type.value = pet.type || "";
+        type.placeholder = "貓 / 狗 / 兔";
+        type.className = "taste-input w-full rounded-lg text-xs font-medium text-gray-900 dark:text-white";
+        typeWrap.append(typeLabel, type);
+        const breedWrap = document.createElement("div");
+        const breedLabel = document.createElement("label");
+        breedLabel.className = "text-[9px] text-gray-400 font-bold uppercase mb-0.5 block";
+        breedLabel.textContent = "品種";
+        const breed = document.createElement("input");
+        breed.type = "text";
+        breed.dataset.petBreed = "1";
+        breed.value = pet.breed || "";
+        breed.placeholder = "柴犬 / 哥基";
+        breed.className = "taste-input w-full rounded-lg text-xs font-medium text-gray-900 dark:text-white";
+        breedWrap.append(breedLabel, breed);
+        fields.append(typeWrap, breedWrap);
+        row.append(name, fields);
+        host.append(row);
+      });
     }
 
     function renderPetsForm() {
-      const listEl = document.getElementById('pets-form-list');
-      listEl.innerHTML = currentPets.map((p, i) => `
-        <div class="pet-row-transition grid grid-cols-1 sm:grid-cols-4 gap-3 bg-gray-50/50 dark:bg-pm-fill/40 p-4 rounded-xl border border-gray-100 dark:border-pm-dark-border relative group">
-          <div>
-            <label class="text-[9px] text-gray-400 font-bold uppercase mb-0.5 block">毛孩名字 *</label>
-            <input type="text" value="${escAttr(p.name)}" onchange="updatePetField(${i}, 'name', this.value)" required class="taste-input w-full rounded-lg text-xs font-semibold text-gray-900 dark:text-white" placeholder="如：Mochi">
-          </div>
-          <div>
-            <label class="text-[9px] text-gray-400 font-bold uppercase mb-0.5 block">種類</label>
-            <input type="text" value="${escAttr(p.type)}" onchange="updatePetField(${i}, 'type', this.value)" class="taste-input w-full rounded-lg text-xs font-medium text-gray-900 dark:text-white" placeholder="貓 / 狗 / 兔">
-          </div>
-          <div>
-            <label class="text-[9px] text-gray-400 font-bold uppercase mb-0.5 block">品種</label>
-            <input type="text" value="${escAttr(p.breed)}" onchange="updatePetField(${i}, 'breed', this.value)" class="taste-input w-full rounded-lg text-xs font-medium text-gray-900 dark:text-white" placeholder="柴犬 / 哥基">
-          </div>
-          
-          <div class="relative">
-            <label class="text-[9px] text-gray-400 font-bold uppercase mb-0.5 block">大頭照 (網址或上傳)</label>
-            <div class="flex gap-2 items-center">
-              <img id="pet-preview-${i}" src="${escAttr(petPreviewSrc(p.photoUrl))}" alt="${escAttr(p.name || '')}" class="w-9 h-9 rounded-full object-cover shrink-0 border border-gray-100 dark:border-pm-dark-border bg-gray-50 dark:bg-pm-dark-bg" onerror="this.onerror=null;this.src='${escAttr(DEFAULT_PET_PHOTO)}'">
-              <input type="url" id="pet-url-${i}" value="${escAttr(p.photoUrl || '')}" oninput="updatePetField(${i}, 'photoUrl', this.value)" class="taste-input w-full rounded-lg text-xs text-gray-500" placeholder="貼上網址">
-              <label class="cursor-pointer shrink-0 bg-white dark:bg-pm-dark-surface border border-gray-200 dark:border-pm-dark-border hover:border-pm-oak dark:hover:border-pm-oak text-gray-500 hover:text-pm-oak px-3 py-2 rounded-lg flex items-center justify-center transition-colors shadow-sm">
-                <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
-                <input type="file" class="hidden" accept="image/*" onchange="uploadPetImage(${i}, this)">
-              </label>
-            </div>
-            ${currentPets.length > 1 ? `
-            <button type="button" onclick="removePetRow(${i})" class="absolute right-0 -top-6 text-gray-400 hover:text-red-500 transition-colors">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>` : ''}
-          </div>
-        </div>
-      `).join('');
+      const listEl = document.getElementById("pets-form-list");
+      listEl.replaceChildren();
+      currentPets.forEach((pet, i) => {
+        const row = document.createElement("div");
+        row.className = "pm-pet-entry";
+        row.dataset.petIndex = String(i);
+
+        const avatar = document.createElement("label");
+        avatar.className = "pm-avatar";
+        avatar.dataset.avatar = "1";
+        avatar.tabIndex = 0;
+        avatar.setAttribute("aria-label", "上傳毛孩大頭照");
+        const img = document.createElement("img");
+        img.src = petPreviewSrc(pet.photoUrl);
+        img.alt = pet.name || "";
+        img.addEventListener("error", () => {
+          img.onerror = null;
+          img.src = DEFAULT_PET_PHOTO;
+        });
+        const file = document.createElement("input");
+        file.type = "file";
+        file.accept = "image/*";
+        file.className = "sr-only";
+        file.dataset.petFile = "1";
+        avatar.append(img, file);
+
+        const main = document.createElement("div");
+        main.className = "pm-pet-main";
+        const label = document.createElement("label");
+        label.className = "text-[9px] text-gray-400 font-bold uppercase mb-0.5 block";
+        label.textContent = "毛孩名 *";
+        const name = document.createElement("input");
+        name.type = "text";
+        name.required = true;
+        name.dataset.petName = "1";
+        name.value = pet.name || "";
+        name.placeholder = "如：Mochi";
+        name.className = "taste-input w-full rounded-lg text-xs font-semibold text-gray-900 dark:text-white";
+        const urlToggle = document.createElement("button");
+        urlToggle.type = "button";
+        urlToggle.className = "pm-textbtn";
+        urlToggle.dataset.urlToggle = "1";
+        urlToggle.textContent = "貼網址";
+        const url = document.createElement("input");
+        url.type = "url";
+        url.dataset.petUrl = "1";
+        url.value = pet.photoUrl || "";
+        url.placeholder = "貼上圖片網址";
+        url.className = "taste-input w-full rounded-lg text-xs text-gray-500 hidden";
+        main.append(label, name, urlToggle, url);
+        row.append(avatar, main);
+
+        if (currentPets.length > 1) {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "pm-pet-remove";
+          remove.dataset.removePet = "1";
+          remove.setAttribute("aria-label", "移除毛孩");
+          remove.innerHTML = `<i data-lucide="trash-2" class="w-4 h-4"></i>`;
+          row.append(remove);
+        }
+        listEl.append(row);
+      });
+      renderPetExtras();
       lucide.createIcons();
     }
 
-    window.updatePetField = (i, key, val) => {
-      currentPets[i][key] = val;
-      if (key === 'photoUrl') {
-        const img = document.getElementById(`pet-preview-${i}`);
-        if (img) img.src = petPreviewSrc(val);
-      }
-    };
-    window.removePetRow = (i) => { currentPets.splice(i, 1); renderPetsForm(); };
-    
-    document.getElementById('btn-add-pet').onclick = () => {
+    function bindPetForm() {
+      const list = document.getElementById("pets-form-list");
+      const extras = document.getElementById("pets-extra-list");
+      list.addEventListener("change", (event) => {
+        if (!event.target.matches("[data-pet-file]")) return;
+        const index = petIndexFrom(event.target);
+        const file = event.target.files && event.target.files[0];
+        event.target.value = "";
+        if (file) uploadPetAvatar(index, file);
+      });
+      list.addEventListener("input", (event) => {
+        const index = petIndexFrom(event.target);
+        if (index < 0 || !currentPets[index]) return;
+        if (event.target.matches("[data-pet-name]")) {
+          currentPets[index].name = event.target.value;
+          petsUserEdited = true;
+          const heading = document.querySelector(`[data-pet-extra-name="${index}"]`);
+          if (heading) heading.textContent = event.target.value.trim() || "未命名";
+        }
+        if (event.target.matches("[data-pet-url]")) {
+          petsUserEdited = true;
+          currentPets[index].photoUrl = event.target.value.trim();
+          const img = event.target.closest("[data-pet-index]").querySelector("[data-avatar] img");
+          if (img) img.src = petPreviewSrc(currentPets[index].photoUrl);
+        }
+      });
+      list.addEventListener("click", (event) => {
+        const toggle = event.target.closest("[data-url-toggle]");
+        if (toggle) {
+          const url = toggle.parentElement.querySelector("[data-pet-url]");
+          url.classList.toggle("hidden");
+          if (!url.classList.contains("hidden")) url.focus();
+          return;
+        }
+        const remove = event.target.closest("[data-remove-pet]");
+        if (!remove || currentPets.length <= 1) return;
+        currentPets.splice(petIndexFrom(remove), 1);
+        petsUserEdited = true;
+        renderPetsForm();
+      });
+      list.addEventListener("keydown", (event) => {
+        const avatar = event.target.closest ? event.target.closest("[data-avatar]") : null;
+        if (!avatar || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        const input = avatar.querySelector("[data-pet-file]");
+        if (input) input.click();
+      });
+      list.addEventListener("dragover", (event) => {
+        const box = event.target.closest && event.target.closest("[data-avatar]");
+        if (!box) return;
+        event.preventDefault();
+        box.classList.add("is-hot");
+      });
+      list.addEventListener("dragleave", (event) => {
+        const box = event.target.closest && event.target.closest("[data-avatar]");
+        if (box) box.classList.remove("is-hot");
+      });
+      list.addEventListener("drop", (event) => {
+        const box = event.target.closest && event.target.closest("[data-avatar]");
+        if (!box) return;
+        event.preventDefault();
+        box.classList.remove("is-hot");
+        const file = firstImageFile(event.dataTransfer);
+        if (file) uploadPetAvatar(petIndexFrom(box), file);
+      });
+      renderPetsForm();
+      extras.addEventListener("input", (event) => {
+        const row = event.target.closest("[data-pet-extra]");
+        if (!row) return;
+        const index = Number(row.dataset.petExtra);
+        if (!currentPets[index]) return;
+        if (event.target.matches("[data-pet-type]")) currentPets[index].type = event.target.value;
+        if (event.target.matches("[data-pet-breed]")) currentPets[index].breed = event.target.value;
+        petsUserEdited = true;
+      });
+      document.addEventListener("paste", (event) => {
+        const file = firstImageFile(event.clipboardData);
+        if (!file) return;
+        event.preventDefault();
+        uploadPetAvatar(pasteTargetIndex(), file);
+      });
+    }
+
+    document.getElementById("btn-add-pet").onclick = () => {
       currentPets.push({ name: "", type: "", breed: "", photoUrl: "" });
       renderPetsForm();
+      const inputs = document.querySelectorAll("[data-pet-name]");
+      const last = inputs[inputs.length - 1];
+      if (last) last.focus();
     };
 
     async function findClientByPhone(phoneKey, rawPhone) {
@@ -781,8 +1237,16 @@
       const name = document.getElementById('clientName').value.trim();
       const rawPhone = document.getElementById('clientPhone').value.trim();
       const phone = normalizePhone(rawPhone);
-      if(!name || !rawPhone) return showToast("請完整填寫必填欄位 (*)", "error");
-      if(!isPortalPhoneKey(phone)) return showToast("請輸入有效電話號碼", "error");
+      const namedPets = currentPets.map((pet) => ({
+        name: String(pet.name || "").trim(),
+        type: String(pet.type || "").trim(),
+        breed: String(pet.breed || "").trim(),
+        photoUrl: String(pet.photoUrl || "").trim()
+      })).filter((pet) => pet.name);
+      if (!name) return showToast("請填客人姓名", "error");
+      if (!rawPhone) return showToast("請填聯絡電話", "error");
+      if (!isPortalPhoneKey(phone)) return showToast("請輸入有效電話號碼", "error");
+      if (!namedPets.length) return showToast("請至少填一隻毛孩名", "error");
 
       const btn = document.getElementById('btn-submit-main');
       savingOrder = true;
@@ -796,18 +1260,29 @@
         const email = document.getElementById('clientEmail').value.trim();
         const address = document.getElementById('clientAddress').value.trim();
 
-        let clientId = originalClientId;
-        const matched = await findClientByPhone(phone, rawPhone);
+        let clientId = "";
         const profile = { name, phone, instagram, email, address };
-
-        if (matched && (!clientId || matched.id !== clientId)) {
-            clientId = matched.id;
-            await updateDoc(matched.ref, profile);
-        } else if (clientId) {
+        if (freshClient && freshClientPhone === phone) {
+            const created = await addDoc(collection(db, "Clients"), profile);
+            clientId = created.id;
+        } else if (linkedClientId) {
+            clientId = linkedClientId;
+            await updateDoc(doc(db, "Clients", clientId), profile);
+        } else if (originalClientId && normalizePhone(originalPhone) === phone) {
+            clientId = originalClientId;
             await updateDoc(doc(db, "Clients", clientId), profile);
         } else {
-            const cSnap = await addDoc(collection(db, "Clients"), profile);
-            clientId = cSnap.id;
+            const matched = await findClientByPhone(phone, rawPhone);
+            if (matched) {
+                clientId = matched.id;
+                await updateDoc(matched.ref, profile);
+            } else if (originalClientId) {
+                clientId = originalClientId;
+                await updateDoc(doc(db, "Clients", clientId), profile);
+            } else {
+                const created = await addDoc(collection(db, "Clients"), profile);
+                clientId = created.id;
+            }
         }
 
         const pkg = selectedPackage();
@@ -835,7 +1310,8 @@
           extraPaxCount: extraPax,
           kidsCount: Number(document.getElementById('kidsCount').value || 0),
           studio: document.getElementById('studio').value,
-          pets: currentPets.filter(p => p.name.trim() !== ""),
+          galleryUrl: document.getElementById('galleryUrl').value.trim(),
+          pets: namedPets,
           depositReceiptUrl: document.getElementById('depositReceiptUrl').value || "",
           depositDate: document.getElementById('depositDate').value || "",
           depositSlipUploadedAt: document.getElementById('depositSlipUploadedAt').value || "",
@@ -868,7 +1344,7 @@
             ...serverOrder,
             ...orderPayload,
             status: (orderPayload.status || serverOrder.status || (loadedOrder && loadedOrder.status) || "col-new"),
-            galleryUrl: serverOrder.galleryUrl || ""
+            galleryUrl: orderPayload.galleryUrl
           };
           await movePortalOrder(db, {
             fromPhone: originalPhone,
@@ -877,12 +1353,12 @@
             orderId: savedId,
             order: mirrored
           });
+          window.location.href = `detail.html?id=${encodeURIComponent(savedId)}`;
         } catch (mirrorError) {
           console.error(mirrorError);
           showToast("預約已儲存，客人查詢索引未更新", "error");
+          setTimeout(() => { window.location.href = `detail.html?id=${encodeURIComponent(savedId)}`; }, 900);
         }
-
-        setTimeout(() => { window.location.href = 'index.html'; }, 1000);
 
       } catch (err) {
         savingOrder = false;
@@ -895,6 +1371,26 @@
     }
 
     document.getElementById('btn-submit-main').onclick = submitData;
+    if (editId) document.getElementById("later-fields").open = true;
+    renderLocationChips();
+    bindPetForm();
+    document.getElementById("clientPhone").addEventListener("input", schedulePhoneLookup);
+    document.getElementById("clientPhone").addEventListener("blur", () => {
+      clearTimeout(lookupTimer);
+      if (isPortalPhoneKey(normalizePhone(document.getElementById("clientPhone").value))) runPhoneLookup();
+    });
+    document.getElementById("client-match-dismiss").addEventListener("click", dismissMatch);
+    document.getElementById("depositAmount").addEventListener("input", () => {
+      depositEdited = true;
+      document.getElementById("deposit-hint").classList.add("hidden");
+    });
+    document.getElementById("shootLocation").addEventListener("input", syncLocationChips);
+    document.getElementById("wa-paste-apply").addEventListener("click", () => {
+      applyParsedMessage(document.getElementById("wa-paste").value);
+    });
+    document.getElementById("wa-paste").addEventListener("paste", () => {
+      setTimeout(() => applyParsedMessage(document.getElementById("wa-paste").value), 0);
+    });
 
     const adminUser = await requireAdmin();
     if (adminUser) initPage();

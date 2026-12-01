@@ -30,7 +30,7 @@ export function safeHttpUrl(value) {
 // Same gate the tracker has used since the first progress page: the album
 // opens at 揀相, 精修, and 完成交付. Invisible characters from a chat paste
 // are ignored. Anything that is not an http(s) URL stays hidden.
-const CLIENT_GALLERY_STATUSES = new Set(["col-pick-photos", "col-final-retouch", "col-completed"]);
+export const CLIENT_GALLERY_STATUSES = new Set(["col-pick-photos", "col-final-retouch", "col-completed"]);
 
 export function clientGalleryHref(order) {
   if (!order || typeof order !== "object" || !CLIENT_GALLERY_STATUSES.has(order.status)) return "";

@@ -14,3 +14,30 @@ export function resolveWhatsAppTemplates(stored) {
   }
   return resolved;
 }
+
+export function fillWhatsAppTemplate(template, values = {}) {
+  const map = {
+    name: values.name || "",
+    pets: values.pets || "",
+    date: values.date || "待定",
+    location: values.location || "待定",
+    link: values.link || "[未提供連結]",
+    balance: values.balance == null || values.balance === "" ? "0" : String(values.balance)
+  };
+  return String(template || "").replace(/\{(name|pets|date|location|link|balance)\}/g, (_, key) => map[key]);
+}
+
+export function whatsAppChatUrl(phone, text) {
+  let digits = String(phone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("00852")) digits = digits.slice(5);
+  else if (digits.startsWith("852") && digits.length === 11) digits = digits.slice(3);
+  if (digits.length === 8) digits = `852${digits}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text || "")}`;
+}
+
+export function whatsAppTemplateKeyForStatus(status) {
+  if (status === "col-completed") return "finished";
+  if (status === "col-pick-photos" || status === "col-final-retouch") return "pick_photos";
+  return "";
+}

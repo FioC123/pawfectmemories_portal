@@ -600,7 +600,7 @@
     import { patchPortalOrder, removePortalOrder } from "./portal-mirror.js";
     import { isPortalPhoneKey, normalizePhone } from "./phone.js";
     import { balanceDue } from "./order-money.js";
-    import { resolveWhatsAppTemplates } from "./whatsapp-templates.js";
+    import { fillWhatsAppTemplate, resolveWhatsAppTemplates, whatsAppChatUrl, whatsAppTemplateKeyForStatus } from "./whatsapp-templates.js";
 
     window.pmLogout = () => logoutAdmin();
 
@@ -616,7 +616,7 @@
       if (meta) meta.content = dark ? '#1A1816' : '#F6F3EE';
     };
 
-    window.showToast = function(msg, type='success') {
+    window.showToast = function(msg, type='success', action=null) {
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
       const bgColor = type === 'error' ? 'bg-red-500 text-pm-on' : 'bg-pm-ink text-pm-page';
@@ -626,18 +626,55 @@
       const iconEl = document.createElement("i");
       iconEl.setAttribute("data-lucide", icon);
       iconEl.className = "w-4 h-4";
-      toast.replaceChildren(iconEl, document.createTextNode(` ${msg}`));
+      const text = document.createElement("span");
+      text.textContent = msg;
+      toast.replaceChildren(iconEl, text);
+      if (action && action.href) {
+        const link = document.createElement("a");
+        link.href = action.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className = "pm-toast-action";
+        link.textContent = action.label || "開 WhatsApp";
+        toast.append(link);
+      }
       
       container.appendChild(toast);
       updateIcons();
       requestAnimationFrame(() => toast.classList.add('is-in'));
-      setTimeout(() => { toast.classList.remove('is-in'); toast.classList.add('is-out'); setTimeout(() => toast.remove(), 160); }, 3000);
+      const stay = action ? 8000 : 3000;
+      setTimeout(() => { toast.classList.remove('is-in'); toast.classList.add('is-out'); setTimeout(() => toast.remove(), 160); }, stay);
+    }
+
+    function currentGalleryUrl() {
+      return safeHttpUrl(String(document.getElementById('detail-gallery-url').value || "").replace(/[\u200B-\u200D\uFEFF]/g, ""));
+    }
+
+    function waHrefFor(templateKey, galleryUrl) {
+      const msg = fillWhatsAppTemplate(waTemplates[templateKey] || "", {
+        name: loadedClientName || "",
+        pets: loadedPetsString || "",
+        date: orderShootDate || "待定",
+        location: orderLocation || "待定",
+        link: galleryUrl || "[未提供連結]",
+        balance: balanceDue(rawData)
+      });
+      return whatsAppChatUrl(loadedClientPhone, msg);
+    }
+
+    function waActionFor(status, galleryUrl, gallerySave) {
+      const guestVisible = status === "col-pick-photos" || status === "col-final-retouch" || status === "col-completed";
+      const statusNotify = status === "col-pick-photos" || status === "col-completed";
+      if (gallerySave ? !guestVisible : !statusNotify) return null;
+      const href = waHrefFor(whatsAppTemplateKeyForStatus(status), galleryUrl);
+      if (!href) return null;
+      return { href, label: "開 WhatsApp" };
     }
 
     const urlParams = new URLSearchParams(window.location.search);
     const orderId = urlParams.get('id') || urlParams.get('editId'); 
 
-    let rawData = {}; let loadedClientName = ""; let loadedClientPhone = ""; let loadedPetsString = ""; let orderShootDate = ""; let orderLocation = ""; let waTemplates = {}; let loadedPackages = [];
+    let rawData = {}; let loadedClientName = ""; let loadedClientPhone = ""; let loadedPetsString = ""; let orderShootDate = ""; let orderLocation = ""; let waTemplates = resolveWhatsAppTemplates(null); let loadedPackages = [];
     let detailReady = Promise.resolve();
 
     function showReceiptThumb(id, url) {
@@ -860,12 +897,17 @@
 
     document.getElementById('body-status-select').addEventListener('change', async (e) => {
       if(!orderId) return;
+      const status = e.target.value;
       try { 
-          await updateDoc(doc(db, "Orders", orderId), { status: e.target.value });
+          await updateDoc(doc(db, "Orders", orderId), { status });
           await detailReady;
-          const mirrored = await patchPortalOrder(db, await phoneForPortal(), orderId, { status: e.target.value });
-          if (!mirrored) { showToast("進度已寫入訂單，但客人查詢頁未更新", "error"); return; }
+          rawData.status = status;
+          const galleryUrl = (rawData.galleryUrl || document.getElementById('detail-gallery-url').value || "").trim();
+          const mirrored = await patchPortalOrder(db, await phoneForPortal(), orderId, { status, galleryUrl });
+          const action = waActionFor(status, currentGalleryUrl(), false);
+          if (!mirrored) { showToast("進度已寫入訂單，但客人查詢頁未更新", "error", action); return; }
           markSaved('status-msg');
+          if (action) showToast(status === "col-completed" ? "已更新到已完成" : "已更新到揀相", "success", action);
       } catch (err) { showToast("進度更新失敗", "error"); }
     });
 
@@ -875,19 +917,23 @@
           const galleryUrl = e.target.value.trim();
           await updateDoc(doc(db, "Orders", orderId), { galleryUrl });
           await detailReady;
-          const mirrored = await patchPortalOrder(db, await phoneForPortal(), orderId, { galleryUrl });
-          if (!mirrored) { showToast("已寫入訂單，但客人查詢頁未更新", "error"); return; }
+          rawData.galleryUrl = galleryUrl;
+          const status = document.getElementById('body-status-select').value || rawData.status || "col-new";
+          rawData.status = status;
+          const mirrored = await patchPortalOrder(db, await phoneForPortal(), orderId, { status, galleryUrl });
+          const action = waActionFor(status, currentGalleryUrl(), true);
+          if (!mirrored) { showToast("已寫入訂單，但客人查詢頁未更新", "error", action); return; }
           markSaved('link-save-msg');
+          if (action) showToast("相簿連結已儲存", "success", action);
+          else if (galleryUrl) showToast("連結已儲存。客人要到揀相先會見到。");
       } catch(err) { showToast("連結儲存失敗", "error"); }
     });
 
     document.getElementById('btn-whatsapp').addEventListener('click', () => {
-      if(!loadedClientPhone) return alert("此客戶沒有提供電話號碼！");
-      let phone = loadedClientPhone.replace(/\D/g, ''); if (phone.length === 8) phone = "852" + phone;
-      const bal = balanceDue(rawData);
       const templateKey = document.getElementById('wa-template-select').value;
-      let msg = (waTemplates[templateKey] || "").replace(/{name}/g, loadedClientName || "").replace(/{pets}/g, loadedPetsString || "").replace(/{date}/g, orderShootDate || "待定").replace(/{location}/g, orderLocation || "待定").replace(/{link}/g, safeHttpUrl(document.getElementById('detail-gallery-url').value.trim()) || "[未提供連結]").replace(/{balance}/g, bal || "0");
-      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+      const href = waHrefFor(templateKey, currentGalleryUrl());
+      if (!href) return alert("此客戶沒有提供電話號碼！");
+      window.open(href, '_blank', 'noopener');
     });
 
     document.getElementById('btn-generate-pdf').addEventListener('click', () => {
