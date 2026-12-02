@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseBookingMessage, SHOOT_LOCATION_PRESETS } from "./booking-parser.js";
+import { parseBookingMessage, SHOOT_LOCATION_PRESETS, splitPetNames } from "./booking-parser.js";
 
 const NOW = new Date(2026, 11, 1);
 const PACKAGES = [
@@ -109,6 +109,99 @@ test("a loose message still separates date, time, park, and phone", () => {
   assert.equal(result.location, "數碼港海濱公園");
   assert.equal(result.packageName, "室內家庭");
   assert.equal(result.phone, "61234567");
+});
+
+const FIO_MESSAGE = `
+主人稱呼： Evie Wong, Jay Hui
+寵物稱呼： Cleo, Dio
+拍攝人數：2人
+電話號碼： 64881691
+預想拍攝日期同時間：30/1 15:00-16:30
+拍攝地點： 鴨脷洲海怡半島15座屋企
+`;
+
+const FIO_PACKAGES = [
+  { name: "Pawfect Studio", price: 3888 },
+  { name: "Pawfect On-site", price: 2388 },
+  { name: "Pawfect Outdoor", price: 2788 }
+];
+
+test("Fio's WhatsApp message fills both owners, both pets, and the next 30/1", () => {
+  const result = parseBookingMessage(FIO_MESSAGE, {
+    packages: FIO_PACKAGES,
+    now: new Date(2026, 11, 2)
+  });
+  assert.equal(result.clientName, "Evie Wong, Jay Hui");
+  assert.deepEqual(result.petNames, ["Cleo", "Dio"]);
+  assert.equal(result.petName, "Cleo、Dio");
+  assert.equal(result.peopleCount, 2);
+  assert.equal(result.kidsCount, 0);
+  assert.equal(result.peopleFound, true);
+  assert.equal(result.phone, "64881691");
+  assert.equal(result.shootDate, "2027-01-30");
+  assert.equal(result.shootTime, "15:00");
+  assert.equal(result.location, "鴨脷洲海怡半島15座屋企");
+  assert.equal(result.packageName, "Pawfect On-site");
+  assert.match(result.summary.join("、"), /客人 Evie Wong, Jay Hui/);
+  assert.match(result.summary.join("、"), /毛孩 Cleo、Dio/);
+});
+
+test("a missing year rolls to the next upcoming date", () => {
+  const onDec = { now: new Date(2026, 11, 2) };
+  assert.equal(parseBookingMessage("日期：30/1", onDec).shootDate, "2027-01-30");
+  assert.equal(parseBookingMessage("30/1", { now: new Date(2027, 0, 15) }).shootDate, "2027-01-30");
+  assert.equal(parseBookingMessage("30/1", { now: new Date(2027, 0, 30) }).shootDate, "2027-01-30");
+  assert.equal(parseBookingMessage("30/1", { now: new Date(2027, 1, 1) }).shootDate, "2028-01-30");
+});
+
+test("a time range keeps the start and is not read as a date", () => {
+  assert.equal(parse("預想拍攝日期同時間：30/1 15:00-16:30").shootTime, "15:00");
+  assert.equal(parse("時間：15:00-16:30").shootTime, "15:00");
+  assert.equal(parse("時間：9:30-10:45").shootDate, "");
+  assert.equal(parse("下午3:00-4:30").shootTime, "15:00");
+});
+
+test("pet names split on the separators guests actually type", () => {
+  assert.deepEqual(splitPetNames("Cleo, Dio"), ["Cleo", "Dio"]);
+  assert.deepEqual(splitPetNames("Cleo，Dio、Mochi/Luna & Bean 和 Max 同 Milo 及 Coco"), ["Cleo", "Dio", "Mochi", "Luna", "Bean", "Max", "Milo", "Coco"]);
+  assert.deepEqual(splitPetNames("同同"), ["同同"]);
+  assert.deepEqual(parse("寵物稱呼： Cleo, Dio").petNames, ["Cleo", "Dio"]);
+  assert.deepEqual(parse("毛孩稱呼：Mochi／豆豆").petNames, ["Mochi", "豆豆"]);
+  assert.deepEqual(parse("寵物名稱：Boba & Mochi").petNames, ["Boba", "Mochi"]);
+  assert.deepEqual(parse("寵物：Cleo和Dio").petNames, ["Cleo", "Dio"]);
+  assert.equal(parse("狗狗：Mochi").petName, "Mochi");
+});
+
+test("headcount keeps adults and free kids apart", () => {
+  const family = parse("拍攝人數：2大1細");
+  assert.equal(family.peopleCount, 2);
+  assert.equal(family.kidsCount, 1);
+  const plain = parse("人數：3位");
+  assert.equal(plain.peopleCount, 3);
+  assert.equal(plain.kidsCount, 0);
+  assert.equal(parse("人數：2 人").peopleCount, 2);
+  assert.equal(parse("沒有人數").peopleFound, false);
+});
+
+test("older name labels still work and keep both owners", () => {
+  assert.equal(parse("客人稱呼：Evie Wong, Jay Hui").clientName, "Evie Wong, Jay Hui");
+  assert.equal(parse("主人：Evie Wong, Jay Hui").clientName, "Evie Wong, Jay Hui");
+  assert.equal(parse("姓名：陳大文 電話：91234567").clientName, "陳大文");
+});
+
+test("home wording picks On-site when the guest did not name a package", () => {
+  const packages = FIO_PACKAGES;
+  const home = (text) => parseBookingMessage(text, { packages, now: NOW }).packageName;
+  assert.equal(home("拍攝地點：家中客廳"), "Pawfect On-site");
+  assert.equal(home("地點：屋苑會所"), "Pawfect On-site");
+  assert.equal(home("地點：海怡半島15座"), "Pawfect On-site");
+  assert.equal(home("想上門影"), "Pawfect On-site");
+  assert.equal(home("地點：西九藝術公園"), "");
+  assert.equal(home("套餐：Pawfect Outdoor\n地點：鴨脷洲屋企"), "Pawfect Outdoor");
+  assert.equal(parseBookingMessage("地點：家中", {
+    packages: [{ name: "上門拍攝", price: 2200 }],
+    now: NOW
+  }).packageName, "上門拍攝");
 });
 
 test("blank or unrelated text stays empty", () => {

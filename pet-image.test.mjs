@@ -5,6 +5,7 @@ import {
   compressPetAvatar,
   firstImageFile,
   fitWithin,
+  imageFileFromClipboard,
   petJpegName
 } from "./pet-image.js";
 
@@ -18,6 +19,20 @@ test("fit keeps aspect ratio and does not enlarge a small photo", () => {
 test("jpeg names drop the old extension and odd characters", () => {
   assert.equal(petJpegName("Mochi Photo.PNG"), "Mochi_Photo.jpg");
   assert.equal(petJpegName("毛孩.png"), "pet.jpg");
+});
+
+test("clipboard.read returns the first image and ignores text", async () => {
+  const blob = new Blob(["img"], { type: "image/png" });
+  const file = await imageFileFromClipboard({
+    read: async () => [{ types: ["text/plain", "image/png"], getType: async (type) => (type === "image/png" ? blob : null) }]
+  });
+  assert.equal(file.type, "image/png");
+  assert.equal(file.name, "pasted.jpg");
+  assert.equal(await imageFileFromClipboard(null), null);
+  assert.equal(await imageFileFromClipboard({}), null);
+  assert.equal(await imageFileFromClipboard({
+    read: async () => [{ types: ["text/plain"], getType: async () => blob }]
+  }), null);
 });
 
 test("clipboard and drop sources yield the first image file", () => {

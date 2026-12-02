@@ -214,7 +214,7 @@
           <div>
             <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="depositAmount">已付訂金</label>
             <input type="number" id="depositAmount" min="0" class="taste-input w-full rounded-xl text-sm font-bold text-gray-700 dark:text-gray-300">
-            <p id="deposit-hint" class="hidden text-[10px] text-gray-400 mt-1">自動填套餐 50%，可改</p>
+            <p id="deposit-hint" class="hidden text-[10px] text-gray-400 mt-1">自動填總額 50%，可改</p>
           </div>
 
           <div class="border-t border-gray-100 dark:border-pm-dark-border pt-4 space-y-3">
@@ -223,7 +223,7 @@
               <button type="button" id="btn-add-pet" class="text-xs font-bold text-pm-oak flex items-center gap-1"><i data-lucide="plus-circle" class="w-4 h-4"></i> 再加一隻</button>
             </div>
             <div id="pets-form-list" class="space-y-3"></div>
-            <p class="text-[10px] text-gray-400">點一下、拖放或貼上圖片就上傳大頭照。圖片會即時存到雲端，按下面「儲存預約檔案」先算完成開單。</p>
+            <p class="text-[10px] text-gray-400">點頭像、按「上傳相片」、拖放，或「貼上圖片」。亦可以直接 Cmd+V / Ctrl+V。圖片會即時存到雲端，按下面「儲存預約檔案」先算完成開單。</p>
           </div>
 
           <div>
@@ -282,6 +282,7 @@
                 <input type="text" id="studio" class="taste-input w-full rounded-lg text-xs font-semibold text-gray-900 dark:text-white" placeholder="無">
               </div>
             </div>
+            <p id="extra-pax-hint" class="text-[10px] text-gray-400 leading-snug">已包 2 人、1 隻；額外每位/每隻 HK$300。手改後，加一隻就加一，減一隻就減一。</p>
             <div>
               <label class="text-[10px] text-gray-400 font-bold uppercase mb-1 block" for="price">實收總金額 (HK$)</label>
               <input type="number" id="price" class="taste-input w-full rounded-xl text-sm font-bold text-pm-oak">
@@ -385,11 +386,11 @@
     import { logoutAdmin, requireAdmin } from "./auth.js";
     import { DEFAULT_PET_PHOTO, escAttr, petPreviewSrc } from "./pets-avatars.js";
     import { applySlipUpload, formatPaymentStamp, hkDateTimeLocalValue, hkWallToIso } from "./payment-times.js";
-    import { extraStudioFromOrder, includedStudioLimit, packageOptionLabel, quoteBooking } from "./booking-finance.js";
+    import { extraStudioFromOrder, includedStudioLimit, nextDeposit, packageExtraPaxFee, packageIncludedPeople, packageIncludedPets, packageOptionLabel, quoteBooking, resolveExtraPax } from "./booking-finance.js";
     import { movePortalOrder } from "./portal-mirror.js";
     import { isPortalPhoneKey, normalizePhone } from "./phone.js";
     import { parseBookingMessage, SHOOT_LOCATION_PRESETS } from "./booking-parser.js";
-    import { compressPetAvatar, firstImageFile } from "./pet-image.js";
+    import { compressPetAvatar, firstImageFile, imageFileFromClipboard } from "./pet-image.js";
 
     window.pmLogout = () => logoutAdmin();
 
@@ -439,7 +440,11 @@
     let originalPhone = "";
     let loadedOrder = null;
     let suppressFinance = false;
+    let financeReady = false;
     let depositEdited = !!editId;
+    let extraPaxManual = !!editId;
+    let partyAdults = 0;
+    let trackedPetCount = currentPets.length;
     let packageChosen = !!editId;
     let petsUserEdited = !!editId;
     let tagsUserEdited = !!editId;
@@ -478,6 +483,12 @@
         note.classList.add('hidden');
         hint.textContent = "此套餐未包租金。如需另收影樓費，整筆填在這裡。";
       }
+      const extraHint = document.getElementById("extra-pax-hint");
+      if (extraHint) {
+        const people = packageIncludedPeople(pkg);
+        const pets = packageIncludedPets(pkg);
+        extraHint.textContent = `已包 ${people} 人、${pets} 隻；額外每位/每隻 ${hkd(packageExtraPaxFee(pkg))}。手改後，加一隻就加一，減一隻就減一。`;
+      }
     }
 
     function currentQuote(pkg) {
@@ -487,6 +498,7 @@
         extraStudioFee: document.getElementById('extraStudioFee').value,
         manualOtherFee: document.getElementById('manualOtherFee').value,
         extraPaxCount: document.getElementById('extraPaxCount').value,
+        extraPaxRate: packageExtraPaxFee(pkg),
         discount: document.getElementById('discount').value
       });
     }
@@ -514,31 +526,61 @@
       if (suppressFinance) return;
       if (!pkg) {
         document.getElementById('finance-breakdown').textContent = "此套餐不在目前費率表，實收維持手填。額外 Studio 與附加費仍會分開記錄。";
+        document.getElementById("deposit-hint").classList.add("hidden");
         return;
       }
       const quote = currentQuote(pkg);
       document.getElementById('price').value = quote.total;
       renderBreakdown(quote);
+      suggestDeposit(quote.total);
     }
 
     function bindFinanceInputs() {
-      ["extraStudioFee", "manualOtherFee", "discount", "extraPaxCount"].forEach((id) => {
+      ["extraStudioFee", "manualOtherFee", "discount"].forEach((id) => {
         document.getElementById(id).addEventListener("input", applyFinanceTotal);
+      });
+      document.getElementById("extraPaxCount").addEventListener("input", () => {
+        extraPaxManual = true;
+        applyFinanceTotal();
       });
     }
 
-    function suggestDepositFromPackage() {
-      const hint = document.getElementById("deposit-hint");
-      if (editId || depositEdited) {
-        hint.classList.add("hidden");
-        return;
+    function writeAutoExtra() {
+      const extraEl = document.getElementById("extraPaxCount");
+      const petCount = currentPets.length;
+      if (!extraEl) {
+        trackedPetCount = petCount;
+        return false;
       }
+      const before = String(extraEl.value);
       const pkg = selectedPackage();
-      if (!pkg) {
+      extraEl.value = String(resolveExtraPax({
+        manual: extraPaxManual,
+        manualCount: before,
+        peopleCount: partyAdults,
+        petCount,
+        previousPetCount: trackedPetCount,
+        includedPeople: packageIncludedPeople(pkg),
+        includedPets: packageIncludedPets(pkg)
+      }));
+      trackedPetCount = petCount;
+      return before !== String(extraEl.value);
+    }
+
+    function refreshAutoQuote() {
+      const changed = writeAutoExtra();
+      if (!financeReady) return;
+      if (!editId || changed) applyFinanceTotal();
+    }
+
+    function suggestDeposit(total) {
+      const hint = document.getElementById("deposit-hint");
+      const input = document.getElementById("depositAmount");
+      if (editId || depositEdited || !selectedPackage()) {
         hint.classList.add("hidden");
         return;
       }
-      document.getElementById("depositAmount").value = Math.round(Number(pkg.price || 0) * 0.5);
+      input.value = String(nextDeposit({ edited: false, current: input.value, total }));
       hint.classList.remove("hidden");
     }
 
@@ -738,24 +780,43 @@
         } else {
           select.value = result.packageName;
           packageChosen = true;
-          applyFinanceTotal();
-          suggestDepositFromPackage();
           applied.push("套餐");
         }
       }
-      if (result.petName) {
-        const hasName = currentPets.some((pet) => String(pet.name || "").trim());
-        if (petsUserEdited || hasName) skipped.push("毛孩");
-        else if (currentPets[0]) {
-          currentPets[0].name = result.petName;
+      if (result.peopleFound && !extraPaxManual) {
+        partyAdults = result.peopleCount;
+        applied.push("人數");
+      } else if (result.peopleFound) {
+        skipped.push("人數");
+      }
+      if (result.kidsCount > 0) {
+        const kidsEl = document.getElementById("kidsCount");
+        if (Number(kidsEl.value || 0) === 0) {
+          kidsEl.value = String(result.kidsCount);
+          applied.push("小童");
+        } else {
+          skipped.push("小童");
+        }
+      }
+      const petNames = result.petNames && result.petNames.length ? result.petNames : [];
+      let petsRendered = false;
+      if (petNames.length) {
+        if (petsUserEdited) skipped.push("毛孩");
+        else {
+          const first = currentPets[0] || { type: "", breed: "", photoUrl: "" };
+          currentPets = petNames.map((name, index) => ({
+            name,
+            type: index === 0 ? (first.type || "") : "",
+            breed: index === 0 ? (first.breed || "") : "",
+            photoUrl: index === 0 ? (first.photoUrl || "") : ""
+          }));
           petsUserEdited = true;
-          const input = document.querySelector("[data-pet-name]");
-          if (input) input.value = result.petName;
-          const heading = document.querySelector('[data-pet-extra-name="0"]');
-          if (heading) heading.textContent = result.petName;
+          renderPetsForm();
+          petsRendered = true;
           applied.push("毛孩");
         }
       }
+      if (!petsRendered) refreshAutoQuote();
       if (!result.summary.length) summary.textContent = "未讀到電話、日期、時間、套餐、地點或名字。";
       else {
         const bits = [`已讀到：${result.summary.join("、")}`];
@@ -781,10 +842,11 @@
         selectEl.innerHTML = packageConfig.map(p => `<option value="${escAttr(p.name)}">${escAttr(packageOptionLabel(p))}</option>`).join('');
         selectEl.addEventListener('change', () => {
           packageChosen = true;
+          writeAutoExtra();
           applyFinanceTotal();
-          suggestDepositFromPackage();
         });
         bindFinanceInputs();
+        financeReady = true;
         renderLocationChips();
 
         if (snapOrder && snapOrder.exists()) {
@@ -820,6 +882,7 @@
           document.getElementById('product').value = o.product || "";
           document.getElementById('submissionDate').value = o.submissionDate || "";
           document.getElementById('extraPaxCount').value = o.extraPaxCount || 0;
+          partyAdults = Math.max(0, Math.floor(Number(o.peopleCount) || 0));
           document.getElementById('kidsCount').value = o.kidsCount || 0;
           document.getElementById('studio').value = o.studio || "";
 
@@ -853,6 +916,7 @@
               currentPets.push({ name: o.petName, type: o.petType || "", breed: o.petBreed || "", photoUrl: o.photoUrl || "" });
           }
           if (!currentPets.length) currentPets = [{ name: "", type: "", breed: "", photoUrl: "" }];
+          trackedPetCount = currentPets.length;
           suppressFinance = false;
           const loadedPkg = selectedPackage();
           refreshStudioHint(loadedPkg);
@@ -862,7 +926,6 @@
           const typedPet = currentPets.some((pet) => String(pet.name || "").trim() || String(pet.photoUrl || "").trim());
           if (!typedPet) currentPets = [{ name: "", type: "", breed: "", photoUrl: "" }];
           applyFinanceTotal();
-          suggestDepositFromPackage();
         }
 
         renderTagsSelection();
@@ -1001,8 +1064,22 @@
       const row = document.querySelector(`[data-pet-index="${index}"]`);
       const img = row && row.querySelector("[data-avatar] img");
       if (img) img.src = petPreviewSrc(url);
-      const urlInput = row && row.querySelector("[data-pet-url]");
-      if (urlInput) urlInput.value = url;
+    }
+
+    async function pastePetImage(index) {
+      const row = document.querySelector(`[data-pet-index="${index}"]`);
+      const avatar = row && row.querySelector("[data-avatar]");
+      if (avatar && typeof avatar.focus === "function") avatar.focus();
+      try {
+        const file = await imageFileFromClipboard(navigator.clipboard);
+        if (file) {
+          uploadPetAvatar(index, file);
+          return;
+        }
+      } catch {
+        // Clipboard read is missing or the browser denied it. Keyboard paste still works.
+      }
+      showToast("請按 Cmd+V / Ctrl+V 貼上圖片");
     }
 
     async function uploadPetAvatar(index, file) {
@@ -1100,18 +1177,20 @@
         name.value = pet.name || "";
         name.placeholder = "如：Mochi";
         name.className = "taste-input w-full rounded-lg text-xs font-semibold text-gray-900 dark:text-white";
-        const urlToggle = document.createElement("button");
-        urlToggle.type = "button";
-        urlToggle.className = "pm-textbtn";
-        urlToggle.dataset.urlToggle = "1";
-        urlToggle.textContent = "貼網址";
-        const url = document.createElement("input");
-        url.type = "url";
-        url.dataset.petUrl = "1";
-        url.value = pet.photoUrl || "";
-        url.placeholder = "貼上圖片網址";
-        url.className = "taste-input w-full rounded-lg text-xs text-gray-500 hidden";
-        main.append(label, name, urlToggle, url);
+        const actions = document.createElement("div");
+        actions.className = "pm-pet-actions";
+        const uploadBtn = document.createElement("button");
+        uploadBtn.type = "button";
+        uploadBtn.className = "pm-textbtn";
+        uploadBtn.dataset.petUpload = "1";
+        uploadBtn.textContent = "上傳相片";
+        const pasteBtn = document.createElement("button");
+        pasteBtn.type = "button";
+        pasteBtn.className = "pm-textbtn";
+        pasteBtn.dataset.petPaste = "1";
+        pasteBtn.textContent = "貼上圖片";
+        actions.append(uploadBtn, pasteBtn);
+        main.append(label, name, actions);
         row.append(avatar, main);
 
         if (currentPets.length > 1) {
@@ -1127,6 +1206,7 @@
       });
       renderPetExtras();
       lucide.createIcons();
+      refreshAutoQuote();
     }
 
     function bindPetForm() {
@@ -1148,19 +1228,17 @@
           const heading = document.querySelector(`[data-pet-extra-name="${index}"]`);
           if (heading) heading.textContent = event.target.value.trim() || "未命名";
         }
-        if (event.target.matches("[data-pet-url]")) {
-          petsUserEdited = true;
-          currentPets[index].photoUrl = event.target.value.trim();
-          const img = event.target.closest("[data-pet-index]").querySelector("[data-avatar] img");
-          if (img) img.src = petPreviewSrc(currentPets[index].photoUrl);
-        }
       });
       list.addEventListener("click", (event) => {
-        const toggle = event.target.closest("[data-url-toggle]");
-        if (toggle) {
-          const url = toggle.parentElement.querySelector("[data-pet-url]");
-          url.classList.toggle("hidden");
-          if (!url.classList.contains("hidden")) url.focus();
+        const upload = event.target.closest("[data-pet-upload]");
+        if (upload) {
+          const input = upload.closest("[data-pet-index]").querySelector("[data-pet-file]");
+          if (input) input.click();
+          return;
+        }
+        const paste = event.target.closest("[data-pet-paste]");
+        if (paste) {
+          pastePetImage(petIndexFrom(paste));
           return;
         }
         const remove = event.target.closest("[data-remove-pet]");
@@ -1308,6 +1386,7 @@
           product: document.getElementById('product').value,
           submissionDate: document.getElementById('submissionDate').value,
           extraPaxCount: extraPax,
+          peopleCount: Math.max(0, Math.floor(Number(partyAdults) || 0)),
           kidsCount: Number(document.getElementById('kidsCount').value || 0),
           studio: document.getElementById('studio').value,
           galleryUrl: document.getElementById('galleryUrl').value.trim(),

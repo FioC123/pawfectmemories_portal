@@ -26,6 +26,24 @@ export function petJpegName(originalName) {
   return `${base || "pet"}.jpg`;
 }
 
+export async function imageFileFromClipboard(clipboard) {
+  if (!clipboard || typeof clipboard.read !== "function") return null;
+  const items = await clipboard.read();
+  if (!items || typeof items.length !== "number") return null;
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i];
+    const types = item && item.types ? Array.from(item.types) : [];
+    const type = types.find((entry) => /^image\//.test(entry));
+    if (!type || typeof item.getType !== "function") continue;
+    const blob = await item.getType(type);
+    if (!blob) continue;
+    const mime = blob.type || type;
+    if (typeof File === "function") return new File([blob], "pasted.jpg", { type: mime });
+    return blob;
+  }
+  return null;
+}
+
 export function firstImageFile(source) {
   if (!source) return null;
   const items = source.items;
