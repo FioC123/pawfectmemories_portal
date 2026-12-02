@@ -1180,6 +1180,12 @@ canvas {
   background: color-mix(in srgb, var(--primary) 14%, var(--card));
 }
 .pm-pet-main { flex: 1 1 auto; min-width: 0; }
+.pm-pet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
 .pm-pet-remove {
   min-width: 44px;
   min-height: 44px;
