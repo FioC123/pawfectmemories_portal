@@ -412,15 +412,27 @@
               <p id="detail-balance" class="text-red-500 font-bold text-right text-sm hidden mb-4"></p>
               
               <div class="grid grid-cols-2 gap-3">
-                <div class="space-y-1">
+                <div class="pm-slip space-y-1 rounded-xl" data-slip="deposit" tabindex="0" aria-label="訂金入數紙">
                   <p class="text-[9px] text-gray-400 font-bold uppercase">訂金證明</p>
                   <div id="thumb-deposit" class="w-full aspect-video bg-gray-50 dark:bg-pm-fill rounded-xl overflow-hidden border border-gray-100 dark:border-pm-dark-border flex items-center justify-center text-[10px] text-gray-400">未上傳</div>
+                  <div class="pm-slip-actions">
+                    <button type="button" class="pm-textbtn" data-slip-upload="deposit">上傳圖片</button>
+                    <button type="button" class="pm-textbtn" data-slip-paste="deposit">貼上圖片</button>
+                  </div>
+                  <p class="pm-slip-hint">可拖放圖片到此區</p>
+                  <input type="file" accept="image/*" class="sr-only" aria-label="上傳訂金入數紙">
                   <p id="detail-deposit-uploaded" class="text-[10px] text-gray-400 leading-relaxed hidden"></p>
                   <p id="detail-deposit-received" class="text-[10px] text-gray-600 dark:text-gray-300 leading-relaxed hidden"></p>
                 </div>
-                <div class="space-y-1">
+                <div class="pm-slip space-y-1 rounded-xl" data-slip="balance" tabindex="0" aria-label="尾數入數紙">
                   <p class="text-[9px] text-gray-400 font-bold uppercase">尾數證明</p>
                   <div id="thumb-balance" class="w-full aspect-video bg-gray-50 dark:bg-pm-fill rounded-xl overflow-hidden border border-gray-100 dark:border-pm-dark-border flex items-center justify-center text-[10px] text-gray-400">未上傳</div>
+                  <div class="pm-slip-actions">
+                    <button type="button" class="pm-textbtn" data-slip-upload="balance">上傳圖片</button>
+                    <button type="button" class="pm-textbtn" data-slip-paste="balance">貼上圖片</button>
+                  </div>
+                  <p class="pm-slip-hint">可拖放圖片到此區</p>
+                  <input type="file" accept="image/*" class="sr-only" aria-label="上傳尾數入數紙">
                   <p id="detail-balance-uploaded" class="text-[10px] text-gray-400 leading-relaxed hidden"></p>
                   <p id="detail-balance-received" class="text-[10px] text-gray-600 dark:text-gray-300 leading-relaxed hidden"></p>
                 </div>
@@ -592,10 +604,23 @@
 
   <script type="module">
     import { doc, getDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-    import { db } from "./firebase.js";
+    import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-storage.js";
+    import { db, storage } from "./firebase.js";
     import { logoutAdmin, requireAdmin } from "./auth.js";
     import { escAttr, petPhotoSrc, safeHttpUrl } from "./pets-avatars.js";
-    import { formatPaymentStamp } from "./payment-times.js";
+    import { applySlipUpload, formatPaymentStamp } from "./payment-times.js";
+    import {
+      bindPaymentSlipZones,
+      compressPaymentSlip,
+      handleImagePasteEvent,
+      portalFieldsForSlip,
+      promotePaymentOnSlip,
+      readClipboardImage,
+      SLIP_PASTE_FALLBACK,
+      slipImageProblem,
+      slipRecordPatch,
+      slipUploadedToast
+    } from "./payment-slip.js";
     import { includedStudioLimit, studioTopUpForReceipt } from "./booking-finance.js";
     import { patchPortalOrder, removePortalOrder } from "./portal-mirror.js";
     import { isPortalPhoneKey, normalizePhone } from "./phone.js";
@@ -620,12 +645,13 @@
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
       const bgColor = type === 'error' ? 'bg-red-500 text-pm-on' : 'bg-pm-ink text-pm-page';
-      const icon = type === 'error' ? 'alert-triangle' : 'check-circle';
+      const icon = type === 'error' ? 'alert-triangle' : (type === 'loading' ? 'loader' : 'check-circle');
+      const spinClass = type === 'loading' ? 'animate-spin' : '';
       
       toast.className = `pm-toast flex items-center gap-2 ${bgColor}`;
       const iconEl = document.createElement("i");
       iconEl.setAttribute("data-lucide", icon);
-      iconEl.className = "w-4 h-4";
+      iconEl.className = `w-4 h-4 ${spinClass}`.trim();
       const text = document.createElement("span");
       text.textContent = msg;
       toast.replaceChildren(iconEl, text);
@@ -642,8 +668,10 @@
       container.appendChild(toast);
       updateIcons();
       requestAnimationFrame(() => toast.classList.add('is-in'));
+      if (type === 'loading') return toast;
       const stay = action ? 8000 : 3000;
       setTimeout(() => { toast.classList.remove('is-in'); toast.classList.add('is-out'); setTimeout(() => toast.remove(), 160); }, stay);
+      return toast;
     }
 
     function currentGalleryUrl() {
@@ -675,6 +703,7 @@
     const orderId = urlParams.get('id') || urlParams.get('editId'); 
 
     let rawData = {}; let loadedClientName = ""; let loadedClientPhone = ""; let loadedPetsString = ""; let orderShootDate = ""; let orderLocation = ""; let waTemplates = resolveWhatsAppTemplates(null); let loadedPackages = [];
+    let orderLoaded = false;
     let detailReady = Promise.resolve();
 
     function showReceiptThumb(id, url) {
@@ -728,6 +757,86 @@
       }
     }
 
+    function renderPaymentBadge(data) {
+      const depositEl = document.getElementById('detail-deposit');
+      const balanceEl = document.getElementById('detail-balance');
+      const pStatus = (data && data.paymentStatus) || (data && data.depositPaid ? "deposit" : "unpaid");
+      if (balanceEl) {
+        balanceEl.textContent = "";
+        balanceEl.classList.add("hidden");
+      }
+      if (!depositEl) return;
+      if (pStatus === "full") {
+        depositEl.innerHTML = `<span class="text-pm-success font-bold text-xs flex items-center gap-1"><i data-lucide="check-circle" class="w-3.5 h-3.5"></i> 全數已付</span>`;
+      } else if (pStatus === "deposit") {
+        depositEl.innerHTML = `<span class="text-pm-oak font-bold text-xs flex items-center gap-1"><i data-lucide="credit-card" class="w-3.5 h-3.5"></i> 已付訂金</span>`;
+        const bal = Number(data.price || 0) - Number(data.depositAmount || 0);
+        if (bal > 0 && balanceEl) {
+          balanceEl.innerText = `尚欠尾數: HK$ ${bal.toLocaleString()}`;
+          balanceEl.classList.remove("hidden");
+        }
+      } else {
+        depositEl.innerHTML = `<span class="text-red-500 font-bold text-xs flex items-center gap-1"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i> 未付款</span>`;
+      }
+      updateIcons();
+    }
+
+    async function uploadSlipFile(file, path) {
+      const prepared = await compressPaymentSlip(file);
+      const problem = slipImageProblem(prepared);
+      if (problem) throw new Error(problem);
+      const safeName = String(prepared.name || "slip.jpg").replace(/[^\w.\-]+/g, "_").slice(-80);
+      const storageRef = ref(storage, `${path}_${Date.now()}_${safeName}`);
+      await uploadBytes(storageRef, prepared, { contentType: prepared.type || "image/jpeg" });
+      return getDownloadURL(storageRef);
+    }
+
+    async function uploadSlip(prefix, file) {
+      if (!orderId) return;
+      const loading = showToast(prefix === "balance" ? "正在上傳尾數入數紙..." : "正在上傳訂金入數紙...", "loading");
+      try {
+        await detailReady;
+        if (!orderLoaded) throw new Error("訂單尚未載入");
+        const url = await uploadSlipFile(file, prefix === "balance" ? "receipts/bal" : "receipts/dep");
+        const receivedKey = prefix === "balance" ? "balanceReceivedAt" : "depositReceivedAt";
+        const slipKey = prefix === "balance" ? "balanceSlipUploadedAt" : "depositSlipUploadedAt";
+        const legacyKey = prefix === "balance" ? "balanceDate" : "depositDate";
+        const stamp = applySlipUpload({ receivedAt: rawData[receivedKey] || "" });
+        const promotion = promotePaymentOnSlip(rawData);
+        const patch = slipRecordPatch(prefix, { url, stamp, existing: rawData, promotion });
+        await updateDoc(doc(db, "Orders", orderId), patch);
+        Object.assign(rawData, patch);
+        showReceiptThumb(prefix === "balance" ? "thumb-balance" : "thumb-deposit", url);
+        showProofTimes(prefix, patch[slipKey], patch[legacyKey], patch[receivedKey]);
+        renderPaymentBadge(rawData);
+        if (loading) loading.remove();
+        const mirrorFields = portalFieldsForSlip(promotion);
+        if (mirrorFields) {
+          const mirrored = await patchPortalOrder(db, await phoneForPortal(), orderId, mirrorFields);
+          if (!mirrored) {
+            showToast("入數紙已寫入訂單，但客人查詢頁未更新", "error");
+            return;
+          }
+        }
+        showToast(slipUploadedToast(prefix, promotion));
+      } catch (err) {
+        if (loading) loading.remove();
+        const known = ["請上傳 JPG、PNG、WEBP 或 GIF", "圖片須少於 8MB", "訂單尚未載入"];
+        showToast(known.includes(err && err.message) ? err.message : "上傳失敗", "error");
+      }
+    }
+
+    async function requestSlipPaste(prefix) {
+      const zone = document.querySelector(`[data-slip="${prefix}"]`);
+      if (zone && typeof zone.focus === "function") zone.focus();
+      const file = await readClipboardImage(navigator.clipboard);
+      if (file) {
+        uploadSlip(prefix, file);
+        return;
+      }
+      showToast(SLIP_PASTE_FALLBACK);
+    }
+
     function showProofTimes(prefix, slipUploadedAt, legacyDate, receivedAt) {
       const uploaded = formatPaymentStamp(slipUploadedAt) || formatPaymentStamp(legacyDate);
       const received = formatPaymentStamp(receivedAt);
@@ -747,6 +856,7 @@
         ]);
         if (!snap.exists()) return;
         rawData = snap.data(); const data = rawData;
+        orderLoaded = true;
         loadedPackages = pkgSnap.exists() ? (pkgSnap.data().list || []) : [];
         const pkg = loadedPackages.find(p => p.name === data.package) || null;
         
@@ -862,14 +972,7 @@
         showProofTimes("balance", data.balanceSlipUploadedAt, data.balanceDate, data.balanceReceivedAt);
         showReceiptThumb("thumb-balance", data.balanceReceiptUrl);
 
-        const depositEl = document.getElementById('detail-deposit'); const pStatus = data.paymentStatus || (data.depositPaid ? "deposit" : "unpaid");
-        if (pStatus === 'full') { depositEl.innerHTML = `<span class="text-pm-success font-bold text-xs flex items-center gap-1"><i data-lucide="check-circle" class="w-3.5 h-3.5"></i> 全數已付</span>`; } 
-        else if (pStatus === 'deposit') {
-          depositEl.innerHTML = `<span class="text-pm-oak font-bold text-xs flex items-center gap-1"><i data-lucide="credit-card" class="w-3.5 h-3.5"></i> 已付訂金</span>`;
-          const bal = Number(data.price || 0) - Number(data.depositAmount || 0);
-          if (bal > 0) { document.getElementById('detail-balance').innerText = `尚欠尾數: HK$ ${bal.toLocaleString()}`; document.getElementById('detail-balance').classList.remove('hidden'); }
-        } else { depositEl.innerHTML = `<span class="text-red-500 font-bold text-xs flex items-center gap-1"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i> 未付款</span>`; }
-        updateIcons();
+        renderPaymentBadge(data);
       } catch (err) { console.error(err); }
     }
 
@@ -893,7 +996,19 @@
     }
 
     const adminUser = await requireAdmin();
-    if (adminUser) { fetchTemplates(); detailReady = loadDetailData(); }
+    if (adminUser) {
+      fetchTemplates();
+      detailReady = loadDetailData();
+      bindPaymentSlipZones(document, {
+        onImage: (id, file) => uploadSlip(id, file),
+        onPasteRequest: (id) => requestSlipPaste(id)
+      });
+      document.addEventListener("paste", (event) => {
+        handleImagePasteEvent(event, {
+          onSlip: (id, file) => uploadSlip(id, file)
+        });
+      });
+    }
 
     document.getElementById('body-status-select').addEventListener('change', async (e) => {
       if(!orderId) return;
