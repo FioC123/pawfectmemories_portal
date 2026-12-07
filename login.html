@@ -5,52 +5,20 @@
   <link rel="manifest" href="manifest.json">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>登入 | Pawfect Memories Admin</title>
-  
   <script>
     if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       document.documentElement.classList.add('dark');
     }
   </script>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <script type="module" src="./firebase.js"></script>
+  <link rel="preload" href="tailwind.css" as="style">
 
-  <script src="https://cdn.tailwindcss.com/3.4.17?plugins=forms"></script>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Inter:wght@300;400;500;600&family=Noto+Sans+HK:wght@400;500;700&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/lucide@0.544.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.544.0/dist/umd/lucide.min.js" defer></script>
 
-  <script id="tailwind-config">
-    tailwind.config = {
-      future: { hoverOnlyWhenSupported: true }, 
-      darkMode: 'class',
-      theme: { 
-        extend: { 
-          colors: { 
-            "pm-green": "rgb(var(--pm-primary) / <alpha-value>)",
-            "pm-oak": "rgb(var(--pm-primary) / <alpha-value>)",
-            "pm-cream": "rgb(var(--pm-page) / <alpha-value>)",
-            "pm-dark-bg": "rgb(var(--pm-page) / <alpha-value>)",
-            "pm-dark-surface": "rgb(var(--pm-card) / <alpha-value>)",
-            "pm-dark-border": "rgb(var(--pm-line) / <alpha-value>)",
-            "pm-sidebar": "rgb(var(--pm-sidebar) / <alpha-value>)",
-            "pm-fill": "rgb(var(--pm-fill) / <alpha-value>)",
-            "pm-elevated": "rgb(var(--pm-elevated) / <alpha-value>)",
-            "pm-ink": "rgb(var(--pm-ink) / <alpha-value>)",
-            "pm-page": "rgb(var(--pm-page) / <alpha-value>)",
-            "pm-on": "rgb(var(--pm-on) / <alpha-value>)",
-            "pm-secondary": "rgb(var(--pm-secondary) / <alpha-value>)",
-            "pm-muted": "rgb(var(--pm-muted) / <alpha-value>)",
-            "pm-success": "rgb(var(--pm-success) / <alpha-value>)",
-            "pm-warning": "rgb(var(--pm-warning) / <alpha-value>)",
-            "pm-danger": "rgb(var(--pm-danger) / <alpha-value>)",
-            "pm-info": "rgb(var(--pm-info) / <alpha-value>)",
-            "pm-sage": "rgb(var(--pm-sage) / <alpha-value>)",
-            "pm-clay": "rgb(var(--pm-clay) / <alpha-value>)",
-            "error": "rgb(var(--pm-danger) / <alpha-value>)"
-          }, 
-          fontFamily: { serif: ['"Playfair Display"', 'serif'], sans: ['"Noto Sans HK"', '"Inter"', 'sans-serif'] },
-          boxShadow: { 'taste': '0 20px 40px -10px rgba(0, 0, 0, 0.08)', 'taste-dark': '0 20px 40px -10px rgba(0, 0, 0, 0.6)' }
-        } 
-      } 
-    }
-  </script>
   <style>
     body { transition: background-color var(--duration-fast) var(--ease-smooth-out), color var(--duration-fast) var(--ease-smooth-out); -webkit-font-smoothing: antialiased; }
     i[data-lucide] { display: inline-block; vertical-align: text-bottom; }
@@ -73,6 +41,14 @@
     })();
   </script>
   <link rel="stylesheet" href="pm.css">
+  <style>
+    :root {
+      --pm-shadow-taste: 0 20px 40px -10px rgba(0, 0, 0, 0.08);
+      --pm-shadow-taste-dark: 0 20px 40px -10px rgba(0, 0, 0, 0.6);
+    }
+  </style>
+  <!-- Prebuilt Tailwind, after pm.css so utilities win ties the way the Play CDN did. Rebuild: npm run build:css -->
+  <link rel="stylesheet" href="tailwind.css">
 </head>
 <body class="pm-app pm-public bg-pm-cream dark:bg-pm-dark-bg text-pm-ink font-sans flex flex-col items-center justify-center min-h-screen relative selection:bg-pm-oak/30 selection:text-pm-ink">
 

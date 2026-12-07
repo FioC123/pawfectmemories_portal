@@ -1,0 +1,4 @@
+/* Source for the prebuilt stylesheet. Rebuild with: npm run build:css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
