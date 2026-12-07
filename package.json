@@ -1,0 +1,13 @@
+{
+  "name": "pawfectmemories-portal",
+  "private": true,
+  "description": "Pawfect Memories studio portal. Tailwind is prebuilt into tailwind.css; run npm run build:css after changing classes.",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i src/tailwind.css -o tailwind.css --minify && node scripts/finish-css.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/container-queries": "0.1.1",
+    "@tailwindcss/forms": "0.5.10",
+    "tailwindcss": "3.4.17"
+  }
+}
